@@ -110,5 +110,5 @@ ImageMagick (Lanczos) and saved with the official encoder.
 | 1 | QOI encoder and decoder, checked against others | Done |
 | 2 | Part 1 | Published |
 | 3 | Part 2 | Published |
-| 4 | Part 3, see-through pictures and damage | Built, to be tried on a phone |
+| 4 | Part 3, see-through pictures and damage | Published. The reader's own pictures and Opus tried in Firefox on a phone |
 | 5 | Link-preview image, `llms.txt`, and an entry on greeky.org | Done |
