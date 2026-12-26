@@ -10,6 +10,22 @@ import { keyFor, TRICKS } from "./tricks.js";
 const bits = (v, n) => v.toString(2).padStart(n, "0");
 const hex = v => v.toString(16).toUpperCase().padStart(2, "0");
 
+/**
+ * What was tapped, out of many small things in a box that listens for them all. Firefox on Android may say it was the
+ * box itself, and a finger can land in a gap, so if need be this finds the nearest from where the tap was.
+ */
+export function tapped(e, selector, reach = 24) {
+  const hit = e.target.closest(selector);
+  if (hit) return hit;
+  let best = null, least = reach;
+  for (const thing of e.currentTarget.querySelectorAll(selector)) {
+    const { left, right, top, bottom } = thing.getBoundingClientRect();
+    const away = Math.hypot(Math.max(left - e.clientX, 0, e.clientX - right), Math.max(top - e.clientY, 0, e.clientY - bottom));
+    if (away < least) { least = away; best = thing; }
+  }
+  return best;
+}
+
 export const STEPS_HTML = `<div class="canvas-actions steps"></div>
   <div class="bytes" tabindex="0" role="group" aria-label="The bytes of the file"></div>
   <p class="legend">${TRICKS.map(t => `<span class="nowrap">${keyFor(t.kind)}${t.name}</span>`).join(" ")}</p>
@@ -34,7 +50,7 @@ export class StepsSection extends PictureDemo {
     this.back = this.button(row, "Back", () => this.move(-1));
     this.next = this.button(row, "Next", () => this.move(1));
     this.next.className = "main";
-    this.$(".bytes").addEventListener("click", e => this.tapByte(e.target.closest("[data-chunk]")));
+    this.$(".bytes").addEventListener("click", e => this.tapByte(tapped(e, "[data-chunk]")));
     this.onPoint("picture", (x, y) => {
       const { picture: { w, h }, chunks } = this.made, i = Math.floor(y * h) * w + Math.floor(x * w);
       let k = 0;
