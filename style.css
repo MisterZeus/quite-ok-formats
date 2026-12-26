@@ -209,6 +209,9 @@ th { font-weight: 400; color: var(--muted); }
 
 #others .versions button { flex-basis: 30%; }  /* three, then two */
 
+/* The bar behind the words is how loud the microphone is. */
+button.recording:disabled { opacity: 1; background: linear-gradient(to right, var(--faint) var(--loud, 0%), transparent var(--loud, 0%)); border-color: var(--accent); }
+
 /* --- the bits of a slice --- */
 .bits { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
 .bits i {

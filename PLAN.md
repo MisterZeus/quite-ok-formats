@@ -84,6 +84,8 @@ Based on [Sound, Intact](https://github.com/MisterZeus/sound-intact), whose styl
   `ffmpeg -f s16le -ar RATE -ac 1 -i x.raw -c:a libopus -b:a 48k -application audio x.opus`. If the music in `sounds.js` changes, make `music.opus` again.
 - **The reader's files** are limited to 13 million pixels, or 30 seconds in one or two channels. Bigger pictures are shrunk. Nothing is kept or sent.
   There are separate buttons for `.qoi` and `.qoa` files, as phones hide unknown kinds when asked for pictures or sounds.
+- **Recording** ends when five seconds of samples have come, not on a timer. In Firefox on Android it looked frozen, as nothing on the page moved
+  meanwhile and a timer may have been held up. The button now counts down and shows the loudness. The sibling pages still use the timer.
 - **Review, 2026-12-26.** In Chrome at a quarter of a desktop's speed, 390 px wide, with 1.6 Mb/s and 150 ms delay: first text at 0.8 s, and 96 kB to
   start with. Photos and recordings are fetched when needed, about 1 MB in all. Nothing runs when idle. A 12-million-pixel PNG opens in about 5 s at that speed.
   Fixed: the header moved as it loaded, headings skipped a level, and big sizes were in kB.

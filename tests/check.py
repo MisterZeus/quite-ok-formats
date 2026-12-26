@@ -430,6 +430,27 @@ def altered_pixels_are_noticed(b):
 
 
 @check
+def recording_looks_alive(b):
+    """The button counts down and shows the loudness, and it ends on time even if the browser holds up its timers."""
+    page = b.open()
+    visit(page, "your-sound")
+    page.evaluate("() => { const real = setTimeout; self.setTimeout = (f, ms, ...a) => real(f, ms >= 1000 ? ms + 60000 : ms, ...a); }")
+    before = page.eval_on_selector("#your-sound .stage", "e => e.offsetHeight")
+    page.click("#your-sound button:text-is('Record 5 seconds')")
+    words, loud, tall = set(), set(), set()
+    for _ in range(45):
+        page.wait_for_timeout(100)
+        button = page.query_selector("#your-sound button.recording")
+        if button:
+            words.add(button.text_content())
+            loud.add(button.evaluate("e => e.style.getPropertyValue('--loud')"))
+            tall.add(page.eval_on_selector("#your-sound .stage", "e => e.offsetHeight"))
+    assert len(words) >= 4 and len(loud) > 1 and len(tall) == 1 and before in tall, (words, loud, tall, before)
+    page.wait_for_function("() => document.querySelector('#your-sound .note').textContent.includes('your recording')", timeout=6000)
+    assert page.is_enabled("#your-sound button:text-is('Record 5 seconds')") and out(page, "your-sound", "raw").endswith("kB")
+
+
+@check
 def own_sounds(b):
     page = b.open()
     visit(page, "your-sound")

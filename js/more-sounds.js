@@ -150,13 +150,25 @@ export class OwnSoundSection extends HearSection {
       }
     });
     if (navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode !== "undefined") {
-      const mic = this.button(row, `Record ${RECORD_SECONDS} seconds`, async () => {
+      const label = `Record ${RECORD_SECONDS} seconds`, still = matchMedia("(prefers-reduced-motion: reduce)"), mic = this.button(row, label, async () => {
         this.stop();
         mic.disabled = true;
         this.say("Waiting for permission to use the microphone…");
-        try { this.use(await record(RECORD_SECONDS, () => this.say(`Recording for ${RECORD_SECONDS} seconds. Say or sing something!`)), "recording"); } catch (e) {
+        mic.style.minWidth = `${mic.offsetWidth}px`;  // so that the buttons stay put as the words change
+        const onStart = () => {
+          this.say(`Recording for ${RECORD_SECONDS} seconds. Say or sing something!`);
+          mic.classList.add("recording");
+        };
+        const onSound = (left, loud) => {
+          mic.textContent = `Recording: ${Math.ceil(left)}`;
+          if (!still.matches) mic.style.setProperty("--loud", `${Math.round(Math.sqrt(loud) * 100)}%`);
+        };
+        try { this.use(await record(RECORD_SECONDS, onStart, onSound), "recording"); } catch (e) {
           this.say(e.name === "NotAllowedError" ? "The microphone wasn't allowed, so nothing was recorded." : "Nothing usable was recorded. Check your microphone and try again.");
         }
+        mic.classList.remove("recording");
+        mic.removeAttribute("style");
+        mic.textContent = label;
         mic.disabled = false;
       });
     }

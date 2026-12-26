@@ -95,20 +95,32 @@ export async function readSound(blob) {
 
 /**
  * Record from the microphone, straight from its samples: a browser's own recorder would squeeze them
- * first. Nothing is played back meanwhile, so it can't howl. onStart runs once the reader has allowed it.
+ * first. Nothing is played back meanwhile, so it can't howl. onStart runs once the reader has allowed it, and then onSound about ten times a second,
+ * with the seconds left and how loud it is (0-1).
  */
-export async function record(seconds, onStart) {
+export async function record(seconds, onStart, onSound) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   const ctx = new AudioContext();
   try {
     await ctx.audioWorklet.addModule(new URL("./mic-worklet.js", import.meta.url));
     const listener = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 1, outputChannelCount: [1] }), pieces = [];
-    listener.port.onmessage = e => pieces.push(e.data);
+    // It ends when enough sound has come. A phone can hold up a timer, so that's only for when none comes.
+    let heard = 0, shown = 0, peak = 0, enough;
+    const done = new Promise(r => (enough = r)), whole = seconds * ctx.sampleRate;
+    listener.port.onmessage = ({ data }) => {
+      pieces.push(data);
+      heard += data.length;
+      for (const v of data) peak = Math.max(peak, Math.abs(v));
+      if (heard >= whole) enough();
+      else if (heard - shown > ctx.sampleRate / 10) { onSound((whole - heard) / ctx.sampleRate, Math.min(1, peak)); shown = heard; peak = 0; }
+    };
     ctx.createMediaStreamSource(stream).connect(listener).connect(ctx.destination);  // the worklet's output is silent
     await ctx.resume();
     onStart();
-    await new Promise(r => setTimeout(r, seconds * 1000));
-    const all = new Float32Array(pieces.reduce((sum, p) => sum + p.length, 0));
+    setTimeout(enough, (seconds + 2) * 1000);
+    await done;
+    listener.port.onmessage = null;
+    const all = new Float32Array(heard);
     let at = 0;
     for (const p of pieces) { all.set(p, at); at += p.length; }
     return prepare({ ...rounded([all], ctx.sampleRate), how: "microphone" });
