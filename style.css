@@ -179,6 +179,7 @@ th { font-weight: 400; color: var(--muted); }
   font: 600 0.8rem/1.9 ui-monospace, "Roboto Mono", Menlo, monospace; text-align: center; border-radius: 4px 4px 0 0;
   background: color-mix(in srgb, var(--trick) 18%, var(--bg)); border-bottom: 4px solid var(--trick);
 }
+.bytes i { cursor: pointer; }
 .bytes .now { outline: 2px solid var(--fg); outline-offset: 0; border-radius: 4px; }
 .table-wrap:has(.meanings) { min-height: 13rem; }  /* room for the longest, so nothing below moves */
 .meanings thead th { padding-left: 0; text-align: left; }

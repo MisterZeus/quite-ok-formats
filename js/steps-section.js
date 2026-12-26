@@ -7,12 +7,11 @@ import { change, COST, FULL, HEADER, RUN, SEEN, TINY } from "./qoi.js";
 import { veil } from "./sections.js";
 import { keyFor, TRICKS } from "./tricks.js";
 
-const AROUND = 40;  // chunks listed either side of the one on show
 const bits = (v, n) => v.toString(2).padStart(n, "0");
 const hex = v => v.toString(16).toUpperCase().padStart(2, "0");
 
 export const STEPS_HTML = `<div class="canvas-actions steps"></div>
-  <div class="bytes" tabindex="0" role="group" aria-label="The bytes of the file, near this chunk"></div>
+  <div class="bytes" tabindex="0" role="group" aria-label="The bytes of the file"></div>
   <p class="legend">${TRICKS.map(t => `<span class="nowrap">${keyFor(t.kind)}${t.name}</span>`).join(" ")}</p>
   <div class="table-wrap"><table class="meanings"><caption></caption><thead><tr><th scope="col">Bits</th><th scope="col">Meaning</th></tr></thead><tbody></tbody></table></div>`;
 
@@ -35,12 +34,43 @@ export class StepsSection extends PictureDemo {
     this.back = this.button(row, "Back", () => this.move(-1));
     this.next = this.button(row, "Next", () => this.move(1));
     this.next.className = "main";
+    this.$(".bytes").addEventListener("click", e => this.tapByte(e.target.closest("[data-chunk]")));
     this.onPoint("picture", (x, y) => {
       const { picture: { w, h }, chunks } = this.made, i = Math.floor(y * h) * w + Math.floor(x * w);
       let k = 0;
       while (chunks[(k + 1) * 4 + 1] <= i) k++;
       this.state.at = k / (chunks.length / 4 - 1);
     });
+  }
+
+  /** Go to the chunk that a tapped byte belongs to, and bring the picture back if it's off the screen. */
+  tapByte(byte) {
+    if (!byte || !this.made) return;
+    this.state.at = byte.dataset.chunk / (this.made.chunks.length / 4 - 1);
+    this.sync();
+    this.schedule();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.chart("picture").scrollIntoView({ block: "nearest", behavior: calm ? "instant" : "smooth" });
+  }
+
+  /** List every byte, once for each picture, and mark the ones in this chunk. */
+  markBytes(file, chunks, now) {
+    const list = this.$(".bytes");
+    if (this.listed !== file) {
+      this.listed = file;
+      let html = "";
+      for (let k = 0; k < chunks.length / 4; k++) {
+        const kind = chunks[k * 4], from = chunks[k * 4 + 3];
+        for (let p = from; p < from + COST[kind]; p++) html += `<i class="trick-${TRICKS[kind].key}" data-chunk="${k}">${hex(file[p])}</i>`;
+      }
+      list.innerHTML = html;
+    }
+    for (const byte of list.querySelectorAll(".now")) byte.classList.remove("now");
+    const marked = [...list.querySelectorAll(`[data-chunk="${now}"]`)];
+    for (const byte of marked) byte.classList.add("now");
+    // Only move the list if the marked bytes are out of sight, so a tapped one stays under the finger.
+    const top = marked[0].offsetTop - list.offsetTop, bottom = marked.at(-1).offsetTop - list.offsetTop + marked[0].offsetHeight;
+    if (top < list.scrollTop || bottom > list.scrollTop + list.clientHeight) list.scrollTop = (top + bottom - list.clientHeight) / 2;
   }
 
   /** The chunk on show. */
@@ -65,16 +95,7 @@ export class StepsSection extends PictureDemo {
       i += wide;
     }
 
-    const list = this.$(".bytes");
-    let html = "";
-    for (let k = Math.max(0, now - AROUND); k <= Math.min(last, now + AROUND); k++) {
-      const [kindK, , , from] = chunks.subarray(k * 4, k * 4 + 4);
-      for (let p = from; p < from + COST[kindK]; p++) html += `<i class="trick-${TRICKS[kindK].key}${k === now ? " now" : ""}">${hex(file[p])}</i>`;
-    }
-    list.innerHTML = html;
-    const here = list.querySelector(".now");
-    list.scrollTop = here.offsetTop - list.offsetTop - list.clientHeight / 2 + here.offsetHeight / 2;
-
+    this.markBytes(file, chunks, now);
     const after = colourOf(picture, first), before = colourOf(picture, first - 1);
     this.$(".meanings caption").textContent = `Chunk ${number(now + 1)} of ${number(last + 1)}: ${COST[kind]} byte${COST[kind] > 1 ? "s" : ""}`;
     this.$(".meanings tbody").innerHTML = meanings(kind, file, at, before, after).map(([b, m]) => `<tr><th scope="row">${b}</th><td>${m}</td></tr>`).join("");

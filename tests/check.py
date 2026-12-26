@@ -232,6 +232,28 @@ def stepping_through(b):
 
 
 @check
+def tapping_bytes(b):
+    """A tapped byte marks its whole chunk, stays where it was, and brings the picture back into view."""
+    page = b.open(reduced_motion="reduce")
+    visit(page, "steps")
+    for picture in ("tinyfox", "little"):
+        choose(page, "steps", picture)
+        for share in (0, 0.3, 0.7, 0.999):
+            page.eval_on_selector("#steps .bytes", "(e, s) => { e.scrollTop = s * e.scrollHeight; }", share)
+            byte = page.evaluate_handle("""() => { const l = document.querySelector('#steps .bytes'), r = l.getBoundingClientRect();
+              return [...l.children].find(e => { const b = e.getBoundingClientRect(); return b.top >= r.top + 20 && b.bottom <= r.bottom; }) ?? l.lastElementChild; }""").as_element()
+            page.evaluate("scrollBy(0, 230)")  # push the picture mostly off the top
+            scrolled = page.eval_on_selector("#steps .bytes", "e => e.scrollTop")
+            byte.click()
+            page.wait_for_timeout(120)
+            k = int(byte.get_attribute("data-chunk"))
+            assert f"Chunk {k + 1:,} of" in page.text_content("#steps caption"), (picture, share, k)
+            assert page.eval_on_selector_all("#steps .now", "(l, k) => l.length > 0 && l.every(e => e.dataset.chunk == k)", k)
+            assert page.eval_on_selector("#steps .bytes", "e => e.scrollTop") == scrolled, "the list moved"
+            assert page.eval_on_selector("#steps canvas", "e => e.getBoundingClientRect().top >= -1"), "the picture is off the screen"
+
+
+@check
 def every_step_explained(b):
     """The bits listed must be the bits in the file."""
     got = qoi(b.open(bypass_csp=True), """const { meanings } = await import('./js/steps-section.js'), { colourOf } = await import('./js/picture-demo.js'), bad = [], kindsSeen = new Set();

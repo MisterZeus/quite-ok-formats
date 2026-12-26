@@ -146,7 +146,7 @@
           <li><strong>Small change?</strong> Two bytes.</li>
           <li><strong>None of those?</strong> Store it in full.</li>
         </ol>
-        <p class="hint">Press <em>Next</em> to walk through a real file, or tap the picture. The marked bytes are the ones that store the marked pixels.</p>
+        <p class="hint">Press <em>Next</em> to walk through a real file. Or tap any byte to see which pixels it stores, or any pixel to see its bytes.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>Each step is a <strong>chunk</strong>. Its first two bits say which trick it is: 11, 00, 01 or 10. A pixel in full starts with eight bits, 11111110, called <code>QOI_OP_RGB</code>.</p>
