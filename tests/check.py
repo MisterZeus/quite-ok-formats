@@ -489,6 +489,38 @@ def map_controls_together(b):
 
 
 @check
+def bars_choose_pictures(b):
+    page = b.open()
+    for s, chart in (("limits", "kinds"), ("png", "both")):
+        visit(page, s)
+        names = page.eval_on_selector_all(f"#{s} select option", "o => o.map(e => e.value)")
+        canvas = page.locator(f"#{s} canvas[data-chart={chart}]")
+        box = canvas.bounding_box()
+        for i in (4, 0, len(names) - 1):
+            canvas.click(position={"x": 120, "y": (i + 0.5) * box["height"] / len(names)})
+            page.wait_for_timeout(300)
+            assert page.eval_on_selector(f"#{s} select", "e => e.value") == names[i], (s, i)
+
+
+@check
+def loading_message_goes(b):
+    """A slow picture shows a message, which must go when it arrives, however often the section was drawn meanwhile."""
+    for s in ("png", "your-picture"):
+        page = b.open()
+        page.evaluate("() => { const real = fetch; self.fetch = async (...a) => { await new Promise(r => setTimeout(r, 1500)); return real(...a); }; }")
+        page.eval_on_selector(f"#{s} .stage", "e => e.scrollIntoView()")
+        waited = False
+        for width in (391, 392, 393, 394, 395, 390):  # each makes it draw again
+            page.set_viewport_size({"width": width, "height": 800})
+            page.wait_for_timeout(150)
+            waited = waited or "Getting" in page.text_content(f"#{s} .note")
+        page.wait_for_timeout(2500)
+        note = page.text_content(f"#{s} .note")
+        assert waited and "Getting" not in note, (s, waited, note)
+        assert s == "png" or "never" in note, note
+
+
+@check
 def stepping_through(b):
     page = b.open()
     visit(page, "steps")

@@ -54,6 +54,8 @@ export class MapSection extends PictureDemo {
 }
 
 export class LimitsSection extends PictureDemo {
+  ready() { this.rowsChoose("kinds", KINDS); }
+
   arrive() { this.others(); }
 
   /** Make the rest one at a time, letting the page breathe in between. */

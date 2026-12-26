@@ -104,6 +104,8 @@ const getPng = name => {
 };
 
 export class PngSection extends PictureDemo {
+  ready() { this.rowsChoose("both", PNG_KINDS); }
+
   arrive() { this.others(); }
 
   /** One at a time, letting the page breathe in between. */

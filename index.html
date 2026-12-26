@@ -238,7 +238,7 @@
         <p>Because a pixel in full costs 4 bytes, QOI can make a picture <em>bigger</em>. Pure noise has no pattern at all, so nearly every pixel is stored in full, and the file grows by a third.</p>
         <p>The black and white fox shows a quieter weakness. It has only two colours, so “seen it” always works, and it shrinks a lot. But a whole byte to say “black” or “white” is wasteful, when one <abbr title="A single 0 or 1. Eight make a byte">bit</abbr> would do. Stored that way, it would be less than a quarter of the size.</p>
         <p>QOI doesn't chase those last savings. It looks at each pixel once, picks a trick and moves on. The aim is in the name: <em>quite OK</em>, and quick.</p>
-        <p class="hint">Pick each picture and guess where its bar will be.</p>
+        <p class="hint">Tap any bar to see its picture.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>PNG, ZIP and most others add a last step called <strong>entropy coding</strong>, which gives common things shorter codes than rare ones. QOI leaves it out. That keeps it simple and fast, and leaves some space unsaved.</p>
@@ -365,7 +365,7 @@
         <p>For our photos, PNG is <em>a bit smaller</em>. That's not a bad result for QOI, with its handful of rules.</p>
         <p>For pictures with a strong pattern, PNG is <em>far</em> smaller. It can spot something that repeats, and say “like that bit, again”. QOI only ever looks at one pixel at a time. In the smooth blend, PNG needs about a hundredth of the bytes.</p>
         <p>So why bother with QOI? Because it's <em>quick</em> and <em>simple</em>. Its author measured it as 20 to 50 times faster than PNG at making files, and 3 to 4 times faster at opening them.</p>
-        <p class="hint"><em>QOI, squeezed again</em> is the QOI file put through PNG's last step. Look how much closer it gets.</p>
+        <p class="hint">Tap any pair of bars to see its picture. <em>QOI, squeezed again</em> is the QOI file put through PNG's last step. Look how much closer it gets.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>The PNG files are made here, with the five standard filters, the usual way of choosing between them, and your browser's own DEFLATE. With 256 colours or fewer, we also try a <abbr title="A numbered list of colours, so that each pixel only needs a small number">palette</abbr>. Sizes can vary slightly between browsers. A slow, careful PNG tool could do a little better.</p>

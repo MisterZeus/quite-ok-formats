@@ -8,6 +8,7 @@ import { Demo } from "./demo.js";
 import { getPicture, PICTURES } from "./pictures.js";
 import { encode } from "./qoi.js";
 
+const GETTING = "Getting the picture…", LOST = "The picture didn't arrive. Check your connection, then choose it again.";
 const cache = new Map();
 
 /** A picture and its QOI file, made once and shared by every section. */
@@ -60,6 +61,12 @@ export class PictureDemo extends Demo {
     canvas.addEventListener("pointermove", e => { if (e.buttons && e.pointerType === "mouse") point(e); });
   }
 
+  /** Let a chart with a row for each picture choose between them. The menu does the same for keyboards. */
+  rowsChoose(name, pictures) {
+    this.onPoint(name, (_, y) => { this.state.picture = pictures[Math.floor(y * pictures.length)]; });
+    this.chart(name).classList.add("rows");
+  }
+
   changed(key) {
     if (key === "picture" || !key) this.pictureChanged?.();
     this.schedule();
@@ -68,15 +75,17 @@ export class PictureDemo extends Demo {
   async draw() {
     const name = this.state.picture;
     if (this.made?.name !== name) {
-      const note = this.$(".note"), wait = setTimeout(() => (note.textContent = "Getting the picture…"), 300), words = note.textContent;
+      const note = this.$(".note"), wait = setTimeout(() => (note.textContent = GETTING), 300);
+      // Several draws can wait for one picture, so don't take another's message for the words to put back.
+      if (![GETTING, LOST].includes(note.textContent)) this.words = note.textContent;
       try {
         const made = await this.fetchMade(name);
         if (this.state.picture !== name) return;  // the reader has moved on
         this.made = made;
-        note.textContent = words;
+        note.textContent = this.words;
       } catch (e) {
         console.error(e);
-        if (this.state.picture === name) note.textContent = "The picture didn't arrive. Check your connection, then choose it again.";
+        if (this.state.picture === name) note.textContent = LOST;
         return;
       } finally { clearTimeout(wait); }
     }
