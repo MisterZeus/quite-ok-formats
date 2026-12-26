@@ -18,6 +18,7 @@ Based on [Sound, Intact](https://github.com/MisterZeus/sound-intact), whose styl
 | Accent colour | Amber (Colour Dots is red, Helpful Noise teal, Sound, Squeezed blue, Sound, Intact purple) |
 | Header | A small landscape arrives in reading order, each pixel first showing its trick. Once, with Replay |
 | Credit | The footer names Dominic Szablewski, and says he had no part in the page |
+| Introduction | Who made the formats and why, from his own announcements ([QOI](https://phoboslab.org/log/2021/11/qoi-fast-lossless-image-compression), [QOA](https://phoboslab.org/log/2023/02/qoa-time-domain-audio-compression)) |
 | Speed | No race against PNG: our JavaScript against a browser's built-in code wouldn't be fair |
 | Licence | Mozilla Public License 2.0 |
 
