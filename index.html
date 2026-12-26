@@ -91,12 +91,14 @@
         <p>In a drawing, a logo or a screenshot, most pixels are the same colour as the one before. So the first trick is to say “same again”, and how many times.</p>
         <p>That takes <em>one byte for up to 62 pixels</em>. Stored plainly, 62 pixels would take 186 bytes.</p>
         <p>It's wonderful for flat colour, and nearly useless for a photo. Even a clear blue sky is full of tiny differences.</p>
-        <p class="hint">Tap a row of the landscape. Then switch to <em>Fox</em> and hunt for a long stretch.</p>
+        <p>The match has to be <em>exact</em>. The grass in this landscape looks like one green, but it's gently shaded, and a difference of just 1 in red, green or blue ends a stretch.</p>
+        <p class="hint">Tap the sky, then the grass. Turn on <em>Exaggerate</em> to see the shades that were hiding there. Then switch to <em>Fox</em> and hunt for a long stretch.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>This is called <strong>run-length encoding</strong>, and the byte is <code>QOI_OP_RUN</code>. Two bits say which trick it is, and six hold the length.</p>
           <p>Six bits could count to 64. The last two values are taken, as they mark a pixel stored in full (<a href="#steps">section 5</a>), so runs stop at 62. Longer ones just need another byte.</p>
           <p>A run can carry on from the end of one row to the start of the next. The cost shown here is for the bytes that begin in this row.</p>
+          <p><em>Exaggerate</em> only changes the strip. It gives every different colour in the row its own shade of grey, spread evenly from dark to light, so they aren't the real colours.</p>
         </details>
       </div>
     </section>

@@ -55,6 +55,8 @@ Based on [Sound, Intact](https://github.com/MisterZeus/sound-intact), whose styl
 - **The black and white dots shrink to 18%.** The first plan expected dithering to grow a file. It doesn't with two colours, as the
   remembered colours always catch them, though it still takes over four times what one bit a pixel would. Only noise grows.
 - **Section 2's cost for a row** counts the bytes of chunks that begin in it, since runs carry on over rows.
+- **The grass is shaded on purpose**, in steps of 1. A reader took the many short stretches for a bug, so section 2 now says so,
+  and *Exaggerate* gives each colour in the row its own grey, evenly spread.
 - **Section 4's chart** leaves out changes that wrap around (255 to 0), as well as pixels stored by the first two tricks.
 
 ## 4. Photos

@@ -28,11 +28,11 @@ const SECTIONS = {
     type: RunSection, pictures: BIG,
     charts: [
       { name: "picture", label: "A picture, with one row marked" },
-      { name: "row", type: "row", label: "That row on its own, split into stretches of one colour", caption: "The marked row, stretched taller. Each bracket is one stretch, with its number of pixels." },
+      { name: "row", type: "row", label: "That row on its own, split into stretches of one colour", caption: "The marked row, stretched taller. Each bracket is one stretch, with its number of pixels if there's room. Very short ones are just a tick." },
     ],
-    controls: [{ kind: "range", key: "row", label: "Row", min: 0, max: 359, toSlider: v => Math.floor(v * 360), fromSlider: v => (v + 0.5) / 360, format: v => `${Math.floor(v * 360) + 1}` }],
+    controls: [{ kind: "range", key: "row", label: "Row", min: 0, max: 359, toSlider: v => Math.floor(v * 360), fromSlider: v => (v + 0.5) / 360, format: v => `${Math.floor(v * 360) + 1}` }, { kind: "toggle", key: "spread", label: "Exaggerate" }],
     readout: [["stretches", "Stretches in this row"], ["longest", "Longest"], ["raw", "This row, plain"], ["cost", "This row, as QOI"], ["all", "Whole picture, same again"]],
-    state: { picture: "landscape", row: 0.24 },
+    state: { picture: "landscape", row: 0.24, spread: false },
   },
   seen: {
     type: SeenSection, pictures: LITTLE,

@@ -1,6 +1,6 @@
 // Sections 1 to 4: reading order, and QOI's four tricks.
 
-import { drawPicture, minus, outline, prepare, text } from "./charts.js";
+import { bitmap, drawPicture, minus, outline, prepare, text } from "./charts.js";
 import { number } from "./demo.js";
 import { bytes, colourOf, PictureDemo, rawSize, rgb, share } from "./picture-demo.js";
 import { decode, FULL, kindOfChange, placeOf, RUN, TINY } from "./qoi.js";
@@ -73,6 +73,16 @@ export class LineSection extends PictureDemo {
 }
 const PICTURES_FILE = { little: "little-landscape", tinyfox: "little-fox" };
 
+/** One row, with each different colour as its own shade of grey, spread evenly from dark to light. */
+export function spreadOut(picture, row) {
+  const { w } = picture, key = Array.from({ length: w }, (_, x) => { const [r, g, b] = colourOf(picture, row * w + x); return r * 65536 + g * 256 + b; });
+  const light = v => 0.2126 * (v >> 16) + 0.7152 * (v >> 8 & 255) + 0.0722 * (v & 255);
+  const order = [...new Set(key)].sort((a, b) => light(a) - light(b) || a - b), rank = new Map(order.map((v, k) => [v, k]));
+  const data = new Uint8ClampedArray(w * 4);
+  key.forEach((v, x) => data.fill(30 + 210 * (order.length > 1 ? rank.get(v) / (order.length - 1) : 0.5), x * 4, x * 4 + 3).fill(255, x * 4 + 3, x * 4 + 4));
+  return { w, h: 1, data };
+}
+
 /** Section 2: runs of the same colour along one row. */
 export class RunSection extends PictureDemo {
   ready() { this.onPoint("picture", (_, y) => { this.state.row = y; }); }
@@ -94,13 +104,18 @@ export class RunSection extends PictureDemo {
     [ctx, w, h] = prepare(this.chart("row"));
     const bar = h - 26;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(image, 0, row, cols, 1, 0, 0, w, bar);
+    if (this.state.spread) ctx.drawImage(bitmap(spreadOut(picture, row)), 0, 0, cols, 1, 0, 0, w, bar);
+    else ctx.drawImage(image, 0, row, cols, 1, 0, 0, w, bar);
     ctx.strokeStyle = c.fg;
     ctx.lineWidth = 1;
     for (const [x, n] of stretches) {
       const a = (x / cols) * w, b = ((x + n) / cols) * w;
-      if (b - a < 4) continue;
       ctx.beginPath();
+      if (b - a < 4) {  // no room for a bracket: just a tick
+        ctx.moveTo((a + b) / 2, bar + 3); ctx.lineTo((a + b) / 2, bar + 8);
+        ctx.stroke();
+        continue;
+      }
       ctx.moveTo(a + 1.5, bar + 3); ctx.lineTo(a + 1.5, bar + 8); ctx.lineTo(b - 1.5, bar + 8); ctx.lineTo(b - 1.5, bar + 3);
       ctx.stroke();
       if (b - a > 26) text(ctx, c, `${n}`, (a + b) / 2, bar + 22, "center", c.fg);

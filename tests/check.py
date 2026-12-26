@@ -162,6 +162,23 @@ def text_matches_the_numbers(b):
 
 
 @check
+def grass_looks_flat(b):
+    """Section 2: steps of 1 in the grass, which Exaggerate must pull apart."""
+    got = qoi(b.open(bypass_csp=True), """const { spreadOut } = await import('./js/sections.js'), p = await P.getPicture('landscape'), row = 352, at = row * p.w * 4;
+      const grey = spreadOut(p, row).data; let steps = 0, most = 0, least = 255, wrong = 0;
+      for (let x = 1; x < p.w; x++) { const d = Math.max(...[0, 1, 2].map(k => Math.abs(p.data[at + x * 4 + k] - p.data[at + x * 4 + k - 4]))), g = Math.abs(grey[x * 4] - grey[x * 4 - 4]);
+        if (d) { steps++; most = Math.max(most, d); least = Math.min(least, g); } else if (g) wrong++; }
+      return { steps, most, least, wrong };""")
+    assert got["steps"] > 40 and got["most"] == 1 and got["least"] >= 10 and not got["wrong"], got
+    page = b.open()
+    visit(page, "runs")
+    before = drawn(page, "#runs canvas[data-chart=row]")
+    page.check("#runs input[type=checkbox]")
+    page.wait_for_timeout(150)
+    assert drawn(page, "#runs canvas[data-chart=row]") != before
+
+
+@check
 def green_leads(b):
     """Section 4: at every change in green, most of the photo's specks sit in the box that slides with it."""
     page = b.open()
