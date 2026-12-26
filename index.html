@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quite OK Formats: an interactive guide to QOI and QOA</title>
   <meta name="description" content="See how the Quite OK formats store a picture perfectly, and a sound nearly so, using rules that fit on one page each: an interactive guide in plain English.">
+  <!-- Before the policy: Chrome requests nothing below it until csp-report.js has run. -->
+  <link rel="stylesheet" href="style.css">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self'; img-src 'self' data: https://greeky.goatcounter.com; connect-src 'self' https://greeky.report-uri.com https://greeky.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <script type="text/json" id="csp-report-uri">
@@ -22,7 +24,6 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A little landscape of square pixels. The top half shows its own colours, and the bottom half the coloured tricks that store it. Beside it, the title Quite OK Formats">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css">
   <!-- Every module main.js leads to, so they download together. Add new ones here. -->
   <link rel="modulepreload" href="js/abbr-tips.js">
   <link rel="modulepreload" href="js/address.js">
