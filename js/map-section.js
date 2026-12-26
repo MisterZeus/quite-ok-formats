@@ -34,6 +34,7 @@ function tint({ picture: { w, h, data }, kinds }, colours) {
 
 export class MapSection extends PictureDemo {
   ready() {
+    this.$(".versions").after(this.$(".controls"));  // everything to press sits together, above the table
     this.views = [...this.stage.querySelectorAll("[data-view]")];
     for (const b of this.views) b.addEventListener("click", () => { this.state.view = b.dataset.view; this.schedule(); });
   }

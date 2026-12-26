@@ -322,6 +322,14 @@ def pictures_can_be_changed(b):
 
 
 @check
+def map_controls_together(b):
+    """Section 6: the picture menu comes straight after the Tricks and Picture buttons."""
+    page = b.open()
+    visit(page, "map")
+    assert page.eval_on_selector("#map .versions", "e => e.nextElementSibling.matches('.controls') && !!e.nextElementSibling.querySelector('select')")
+
+
+@check
 def stepping_through(b):
     page = b.open()
     visit(page, "steps")
