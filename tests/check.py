@@ -9,6 +9,7 @@ blocked, so running this never adds to the visitor count.
 """
 
 import functools
+import hashlib
 import http.server
 import shutil
 import subprocess
@@ -21,7 +22,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("line", "runs", "seen", "change", "steps", "map", "limits")
+PICTURES = ("line", "runs", "seen", "change", "steps", "map", "limits")
+SOUNDS = ("guess", "rough", "slice", "hear")
+SECTIONS = PICTURES + SOUNDS
 CHECKS = []
 
 
@@ -188,6 +191,112 @@ def green_leads(b):
         assert float(out(page, "change", "fits").split("%")[0]) > 90, out(page, "change", "fits")
 
 
+# --- QOA -------------------------------------------------------------------------
+
+# The start of the SHA-256 of the file that the official encoder makes (phoboslab/qoa, qoaconv's own code, 2026-12-26).
+OFFICIAL = {"loud": "ab186b7aa63589ed", "noise": "6036c6f254dc8c1c", "beeps": "f801936f1a907600", "silence": "5aaa761cbb76a9dd", "music": "42139566089c6884", "voice": "e5c8830489589a46"}
+
+
+def qoa(page, script):
+    """Run a script with the page's own QOA, `Q`, its sounds, `S`, and there-and-back.js, `T`."""
+    return page.evaluate("""async script => {
+      const Q = await import('./js/qoa.js'), S = await import('./js/sounds.js'), T = await import('./js/there-and-back.js');
+      const typical = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length), all = {};
+      for (const k in S.SOUNDS) { const x = await S.getSound(k); all[k] = { ...x, ...T.there(x) }; }
+      return new (async () => {}).constructor('Q', 'S', 'T', 'typical', 'all', script)(Q, S, T, typical, all);
+    }""", script)
+
+
+@check
+def same_files_as_the_official_encoder(b):
+    got = qoa(b.open(bypass_csp=True), "return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Array.from(v.file)]));")
+    for name, start in OFFICIAL.items():
+        assert hashlib.sha256(bytes(got[name])).hexdigest().startswith(start), f"{name} has changed"
+
+
+@check
+def sound_adds_up(b):
+    """The guesses and the slices shown on the page must lead to what comes out of the file, and bad files must be refused."""
+    got = qoa(b.open(bypass_csp=True), """const bad = [];
+      for (const [name, { samples, scales, states, back, guesses }] of Object.entries(all)) for (let k = 0; k < scales.length; k += 13) {
+        const from = k * 20, s = Q.trySlice(samples, from, states.subarray(k * 8, k * 8 + 8), scales[k]);
+        if (s.back.some((v, i) => v !== back[from + i]) || s.guesses.some((v, i) => v !== guesses[from + i])) { bad.push(name + k); break; } }
+      const next = (await import('./js/random.js')).random(4);
+      for (const n of [1, 19, 21, 5120, 5121]) { const channels = [0, 1, 2].map(() => Int32Array.from({ length: n }, () => Math.floor(next() * 9000) - 4500)), d = Q.decode(Q.encode({ rate: 8000, channels }).file);
+        if (d.channels.length !== 3 || d.rate !== 8000 || d.channels.some(c => c.length !== n)) bad.push(n); }
+      const f = all.voice.file, wrong = f.slice(); wrong[0] = 0; const other = f.slice(); other[8] = 2;
+      for (const t of [f.slice(0, 9), f.slice(0, 5000), wrong, other]) try { Q.decode(t); bad.push('opened a bad file'); } catch { /* good */ }
+      return bad;""")
+    assert not got, got
+
+
+@check
+def sound_text_matches_the_numbers(b):
+    got = qoa(b.open(bypass_csp=True), """const out = {};
+      for (const [k, v] of Object.entries(all)) { const lost = v.samples.map((x, i) => x - v.back[i]), missed = v.samples.map((x, i) => x - v.guesses[i]); let best = 0, n = 0;
+        let shaker = [0, 0, 0, 0];
+        lost.forEach((x, i) => { const at = (i / v.rate) % 0.25 > 0.125 && (i / v.rate) % 0.25 < 0.225 ? 0 : 2; shaker[at] += x * x; shaker[at + 1]++; });
+        const parts = Array.from({ length: 160 }, (_, i) => [missed, lost].map(x => typical(x.subarray(i * x.length / 160, (i + 1) * x.length / 160)))).sort((a, b) => a[0] - b[0]);
+        for (let q = 0; q < v.scales.length; q += 29, n++) { const off = Q.SCALES.map((_, s) => Q.trySlice(v.samples, q * 20, v.states.subarray(q * 8, q * 8 + 8), s).off); best += off[v.scales[q]] === Math.min(...off); }
+        out[k] = { sound: typical(v.samples), miss: typical(v.samples.map((x, i) => x - v.guesses[i])), lost: typical(lost), most: lost.reduce((a, x) => Math.max(a, Math.abs(x)), 0), changed: lost.filter(x => x).length / lost.length,
+          share: v.file.length / v.samples.length / 2, best: best / n, shaker: Math.sqrt(shaker[0] / shaker[1] / (shaker[2] / shaker[3])), quiet: parts.slice(0, 40).reduce((a, p) => a + p[1], 0), noisy: parts.slice(-40).reduce((a, p) => a + p[1], 0) }; }
+      return { out, scales: Q.SCALES, choices: Q.CHOICES };""")
+    x = got["out"]
+    assert got["scales"][0] == 1 and got["scales"][-1] == 2048 and all(v for row in got["choices"] for v in row), "no choice may be nought"
+    assert len({round(v["share"], 3) for v in x.values()}) == 1 and all(0.2 <= v["share"] < 0.21 for v in x.values()), x
+    assert x["noise"]["miss"] > x["noise"]["sound"] and all(x[k]["miss"] < x[k]["sound"] / 4 for k in ("music", "voice", "orchestra")), x
+    assert x["silence"]["most"] == 1 and x["silence"]["changed"] > 0.5, x["silence"]
+    assert all(x[k]["changed"] > 0.95 and x[k]["noisy"] > 1.5 * x[k]["quiet"] for k in ("music", "voice", "orchestra")), x
+    assert x["music"]["shaker"] > 1.5, x["music"]
+    assert all(v["best"] > 0.99 for v in x.values()), x
+    assert x["beeps"]["lost"] / x["beeps"]["sound"] > 2 * x["voice"]["lost"] / x["voice"]["sound"], x
+
+
+@check
+def sounds_can_be_changed_and_played(b):
+    page = b.open()
+    for s in SOUNDS:
+        visit(page, s)
+        for sound in page.eval_on_selector_all(f"#{s} select option", "o => o.map(e => e.value)"):
+            page.select_option(f"#{s} select", sound)
+            page.wait_for_timeout(200)
+            page.wait_for_function("s => !document.querySelector(`#${s} .stage.busy`)", arg=s, timeout=20000)
+        for v in page.query_selector_all(f"#{s} [data-version]"):
+            v.click()
+        page.click(f"#{s} button:text-is('Play Sound')")
+        page.wait_for_timeout(900)
+        moment = page.eval_on_selector(f"#{s} input[id^=ctl-at-]", "e => +e.value")
+        page.wait_for_timeout(500)
+        assert page.eval_on_selector(f"#{s} input[id^=ctl-at-]", "e => +e.value") > moment, f"{s} isn't moving"
+        page.click(f"#{s} button:text-is('Stop')")
+        assert not page.text_content(f"#{s} .note"), page.text_content(f"#{s} .note")
+
+
+@check
+def scales_and_bits(b):
+    page = b.open()
+    visit(page, "rough")
+    best = int(out(page, "rough", "best"))
+    error = lambda: float(out(page, "rough", "after").replace(",", ""))
+    least = error()
+    for scale in range(16):
+        set_range(page, "rough", "scale", scale)
+        assert not page.is_checked("#rough input[type=checkbox]") and error() >= least - 0.05, scale
+    page.check("#rough input[type=checkbox]")
+    page.wait_for_timeout(100)
+    assert page.eval_on_selector("#rough input[id^=ctl-scale-]", "e => +e.value + 1") == best
+    visit(page, "slice")
+    assert len("".join(page.eval_on_selector_all("#slice .bits i", "l => l.map(e => e.textContent)"))) == 64
+    page.click("#slice .bits i:first-child")
+    page.wait_for_timeout(100)
+    assert out(page, "slice", "says").startswith("Scale")
+    page.click("#slice .bits i:last-child")
+    page.wait_for_timeout(100)
+    n = lambda name: int(out(page, "slice", name).replace(",", "").replace("\u2212", "-"))
+    says = out(page, "slice", "says").replace(",", "").split()
+    assert n("guess") + (1 if says[0] == "Up" else -1) * int(says[1]) == n("back"), says
+
+
 # --- the page ---------------------------------------------------------------------
 
 @check
@@ -203,7 +312,7 @@ def every_section_works(b):
 @check
 def pictures_can_be_changed(b):
     page = b.open()
-    for s in SECTIONS:
+    for s in PICTURES:
         visit(page, s)
         for p in page.eval_on_selector_all(f"#{s} select option", "o => o.map(e => e.value)"):
             before = drawn(page, f"#{s} canvas[data-chart=picture]") if s != "change" else None
@@ -254,6 +363,20 @@ def tapping_bytes(b):
 
 
 @check
+def taps_without_a_target(b):
+    """Firefox on Android can say that the grid was tapped, not the byte. The place of the tap must be enough."""
+    page = b.open()
+    for section, grid, thing, key in (("steps", ".bytes", "[data-chunk]", "chunk"), ("slice", ".bits", "[data-part]", "part")):
+        visit(page, section)
+        want, got = page.evaluate("""async ([section, grid, thing, key]) => {
+          const box = document.querySelector(`#${section} ${grid}`), r = box.getBoundingClientRect(), t = [...box.querySelectorAll(thing)].filter(e => { const b = e.getBoundingClientRect(); return b.top >= r.top && b.bottom <= r.bottom; }).at(-1), b = t.getBoundingClientRect(), want = t.dataset[key];
+          box.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: b.right + 1, clientY: b.top + b.height / 2 }));
+          await new Promise(r => setTimeout(r, 200));
+          return [want, box.querySelector('.now').dataset[key]]; }""", [section, grid, thing, key])
+        assert want == got, (section, want, got)
+
+
+@check
 def every_step_explained(b):
     """The bits listed must be the bits in the file."""
     got = qoi(b.open(bypass_csp=True), """const { meanings } = await import('./js/steps-section.js'), { colourOf } = await import('./js/picture-demo.js'), bad = [], kindsSeen = new Set();
@@ -284,6 +407,11 @@ def downloads(b):
         page.click("#line .download")
     data = Path(d.value.path()).read_bytes()
     assert d.value.suggested_filename == "little-landscape.qoi" and data[:4] == b"qoif" and f"{len(data)} bytes" in out(page, "line", "qoi")
+    visit(page, "hear")
+    with page.expect_download() as d:
+        page.click("#hear .download")
+    data = Path(d.value.path()).read_bytes()
+    assert d.value.suggested_filename == "music.qoa" and data[:4] == b"qoaf" and len(data) == 142784
 
 
 @check
@@ -300,7 +428,8 @@ def fits_the_screen(b):
 def nothing_jumps(b):
     """Moving a slider, or stepping, must not change a section's height."""
     page, moved = b.open(), []
-    for s, key, values in (("line", "at", (0, 600, 1199)), ("runs", "row", (0, 100, 200, 300, 359)), ("seen", "at", (0, 300, 700, 761, 1199)), ("steps", "at", range(0, 1001, 40)), ("change", "green", (-40, 0, 14, 40))):
+    for s, key, values in (("line", "at", (0, 600, 1199)), ("runs", "row", (0, 100, 200, 300, 359)), ("seen", "at", (0, 300, 700, 761, 1199)), ("steps", "at", range(0, 1001, 40)), ("change", "green", (-40, 0, 14, 40)),
+                              ("guess", "at", (0, 0.3, 0.7, 1)), ("rough", "scale", range(16)), ("slice", "part", range(21)), ("slice", "at", (0, 0.4, 1)), ("hear", "at", (0, 0.5, 1))):
         visit(page, s)
         tall = set()
         for v in values:
@@ -317,7 +446,7 @@ def links_and_modules(b):
     broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
     assert not broken, broken
     html = (ROOT / "index.html").read_text()
-    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html]
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name != "away-worker.js"]
     assert not missing, f"no modulepreload for {missing}"
 
 
@@ -336,7 +465,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, failed = f"http://127.0.0.1:{server.server_port}/", 0
     with sync_playwright() as p:
-        chrome = p.chromium.launch(channel="chrome")
+        chrome = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
         for f in CHECKS:
             if words and not any(w in f.__name__ for w in words):
                 continue

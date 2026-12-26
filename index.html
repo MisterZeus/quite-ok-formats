@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quite OK Formats: an interactive guide to QOI</title>
-  <meta name="description" content="See how the Quite OK Image Format stores a picture without losing a single pixel, using rules that fit on one page: an interactive guide in plain English.">
+  <title>Quite OK Formats: an interactive guide to QOI and QOA</title>
+  <meta name="description" content="See how the Quite OK formats store a picture perfectly, and a sound nearly so, using rules that fit on one page each: an interactive guide in plain English.">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self'; img-src 'self' data: https://greeky.goatcounter.com; connect-src 'self' https://greeky.report-uri.com https://greeky.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <script type="text/json" id="csp-report-uri">
@@ -15,8 +15,8 @@
   <link rel="canonical" href="https://greeky.org/quite-ok-formats/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://greeky.org/quite-ok-formats/">
-  <meta property="og:title" content="Quite OK Formats: an interactive guide to QOI">
-  <meta property="og:description" content="See how the Quite OK Image Format stores a picture without losing a single pixel, using rules that fit on one page: an interactive guide in plain English.">
+  <meta property="og:title" content="Quite OK Formats: an interactive guide to QOI and QOA">
+  <meta property="og:description" content="See how the Quite OK formats store a picture perfectly, and a sound nearly so, using rules that fit on one page each: an interactive guide in plain English.">
   <link rel="stylesheet" href="style.css">
   <!-- Every module main.js leads to, so they download together. Add new ones here. -->
   <link rel="modulepreload" href="js/abbr-tips.js">
@@ -33,6 +33,15 @@
   <link rel="modulepreload" href="js/sections.js">
   <link rel="modulepreload" href="js/steps-section.js">
   <link rel="modulepreload" href="js/tricks.js">
+  <link rel="modulepreload" href="js/away.js">
+  <link rel="modulepreload" href="js/flac.js">
+  <link rel="modulepreload" href="js/player.js">
+  <link rel="modulepreload" href="js/random.js">
+  <link rel="modulepreload" href="js/sound-demo.js">
+  <link rel="modulepreload" href="js/sound-sections.js">
+  <link rel="modulepreload" href="js/sounds.js">
+  <link rel="modulepreload" href="js/there-and-back.js">
+  <link rel="modulepreload" href="js/qoa.js">
   <script data-goatcounter="https://greeky.goatcounter.com/count" async
     src="https://gc.zgo.at/count.v5.js"
     integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
@@ -46,7 +55,7 @@
         d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>Source code</a>
     <h1>Quite OK Formats</h1>
     <div class="hero-card">
-      <p>Two file formats, one page of rules each. Pictures first; sound is on its way.</p>
+      <p>Two file formats, one page of rules each. One keeps everything, and one knows what to lose.</p>
     </div>
   </header>
 
@@ -63,9 +72,18 @@
           <li><a href="#steps">The whole file, step by step</a></li>
           <li><a href="#map">Which trick where?</a></li>
           <li><a href="#limits">What it's bad at</a></li>
+          <li><a href="#guess">Guess the next sample</a></li>
+          <li><a href="#rough">Eight choices</a></li>
+          <li><a href="#slice">Twenty samples, 64 bits</a></li>
+          <li><a href="#hear">Hear what's lost</a></li>
         </ol>
       </nav>
     </details>
+
+    <div class="part" id="pictures">
+      <h2>Part 1: Pictures</h2>
+      <p>QOI keeps every pixel. It just finds shorter ways to write them down.</p>
+    </div>
 
     <section class="demo" id="line" data-section="line">
       <div class="text">
@@ -187,7 +205,80 @@
       </div>
     </section>
 
-    <p class="next">That's the whole of QOI. Next to come is its sibling for sound, QOA, which does lose something. Until then, try <a href="https://greeky.org/sound-intact/">Sound, Intact</a>, about FLAC, or <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, about dithering.</p>
+    <div class="part" id="sound">
+      <h2>Part 2: Sound</h2>
+      <p>The same author later did the same for sound. It's just as simple, but this time something has to go.</p>
+    </div>
+
+    <section class="demo" id="guess" data-section="guess">
+      <div class="text">
+        <h2>8. Guess the next sample</h2>
+        <p>To a computer, sound is one long line of numbers already. Each one is the height of the sound wave at an instant, and is called a <strong>sample</strong>. A CD has 44,100 of them for every second.</p>
+        <p><strong>QOA</strong>, the Quite OK Audio Format, starts by guessing. It looks at <em>the last four samples</em>, multiplies each by a <abbr title="A number that says how much something counts">weight</abbr>, and adds them up. That's its guess for the next one. Then it only has to store how far it <em>missed</em>.</p>
+        <p>The clever part is that the weights aren't stored for every guess. They <em>learn</em>. After each miss, all four are nudged a little, in the direction that would have made the guess better. Whoever opens the file makes the same nudges, so both sides stay in step.</p>
+        <p class="hint">Press <em>Play Sound</em> and switch to <em>Misses</em>. Then watch the weights as the sound changes.</p>
+        <p class="hint">Try <em>Pure noise</em>. Nothing in it can be guessed, so the misses are even bigger than the sound.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>QOA is also by Dominic Szablewski, who announced it in February 2023. The <a href="https://qoaformat.org/qoa-specification.pdf">specification</a> is one page, and there's more at <a href="https://qoaformat.org/">qoaformat.org</a>.</p>
+          <p>The guesser is a <strong>sign-sign least mean squares filter</strong>. Each weight moves by a sixteenth of the stored miss, up if that old sample and the miss were on the same side of zero, and down if they weren't.</p>
+          <p>The guess is made from the samples as they'll be <em>rebuilt</em>, not the originals, as those are all that the listener's side has. Weights are shown here divided by 8,192, as they're used. “Typical” is the root mean square.</p>
+          <p>FLAC guesses too, but works out the best weights for each block and stores them. <a href="https://greeky.org/sound-intact/">Sound, Intact</a> shows how.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="rough" data-section="rough">
+      <div class="text">
+        <h2>9. Eight choices</h2>
+        <p>FLAC would now store each miss exactly, and that's why FLAC loses nothing. QOA doesn't. It has just <em>eight choices</em> for each miss, four up and four down, and takes the closest.</p>
+        <p>So this is where QOA loses something. The gap between the real miss and the choice is an <em>error</em>, and it stays in the sound for good.</p>
+        <p>Eight choices can't suit both a whisper and a drum. So there's also a <strong>scale</strong>, which spreads the choices out or packs them together. Too small, and big misses are out of reach. Too big, and everything is rough.</p>
+        <p class="hint">Move <em>Scale</em> up and down, and watch <em>Typical error</em>. Then turn <em>Pick the best</em> back on.</p>
+        <p class="hint">Look at <em>Silence</em> too. None of the choices is “no change”, so QOA can't store it perfectly. It wobbles by 1, which is far too faint to hear.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The choices are 0.75, 2.5, 4.5 and 7 times the scale, up or down, rounded to whole numbers. They're closer together near the middle, where most misses are. The scales run from 1 to 2,048.</p>
+          <p>Storing values roughly like this is called <strong>quantisation</strong>. The choice isn't always quite the closest, as the official encoder rounds in a quick way. Ours does the same.</p>
+          <p>The misses move a little as you change the scale. Each guess is made from samples that are already rebuilt, so one error affects the guesses after it.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="slice" data-section="slice">
+      <div class="text">
+        <h2>10. Twenty samples, 64 bits</h2>
+        <p>QOA works in <strong>slices</strong> of 20 samples, which is less than a thousandth of a second. Each slice has one scale, in 4 bits, and 20 choices, in 3 bits each. That's <em>exactly 64 bits</em>, which computers handle in one go.</p>
+        <p>How does it find the best scale? It doesn't do anything clever. It <em>tries all sixteen</em>, and keeps the one with the smallest error.</p>
+        <p>So the hard work is all in making the file. Opening it means no searching at all: just read, multiply and add.</p>
+        <p class="hint">Tap any of the bits to see what they mean. Then move <em>Moment</em> to see other slices.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The error is the sum of the squares over the 20 samples. If the weights have grown very large, that counts against a scale too, because it can lead to clicks. The chart shows the error alone.</p>
+          <p>Slices come in <strong>frames</strong> of 256. Each frame begins with 8 bytes about the sound, then the last four samples and the four weights. So a player can start at any frame without reading what came before.</p>
+          <p>In stereo, each side is stored by itself, with its slices taking turns. This page uses one channel.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="hear" data-section="hear">
+      <div class="text">
+        <h2>11. Hear what's lost</h2>
+        <p>Here's the whole trip: a sound made into a real QOA file, and opened again. Nearly every sample has changed, but not by much.</p>
+        <p>What's lost is a hiss that <em>follows the sound</em>. The harder a moment is to guess, the louder the hiss, so the shaker in the music brings out the most. But that's when there's most going on to cover it.</p>
+        <p>And the file is <em>always the same size</em>: about a fifth of the original, whether it's an orchestra, silence or noise. QOI's files shrink more or less, and the picture is always perfect. QOA's files are always as small, and the sound is more or less perfect.</p>
+        <p class="hint">Listen to <em>What's lost</em>, then turn on <em>Turn up losses</em>. After that, find a sound where you can tell <em>Original</em> and <em>From QOA</em> apart. <em>Beeps from an old game</em> is a hard one for QOA.</p>
+        <p class="hint download-hint"><em>Download .qoa</em> saves the file. Not many music players can open it yet.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>64 bits for 20 samples is 3.2 bits each, down from 16. The start of each frame adds a little more. For CD sound in stereo it comes to about 280 kb/s.</p>
+          <p>Opus can sound very good at 96 kb/s, by working out what your ears will miss, and <a href="https://greeky.org/sound-squeezed/">Sound, Squeezed</a> shows how. QOA knows nothing about ears. What it offers is speed and simplicity, which suits games that play many short sounds at once.</p>
+          <p>In our tests, this page's files are the same, byte for byte, as those from the official encoder. While anything plays, we add a very low rumble at −60 dB, which should be too faint to hear. It keeps some headphone adapters from switching off in silence.</p>
+        </details>
+      </div>
+    </section>
+
+    <p class="next">That's QOI and QOA: two formats you can hold in your head. Still to come are how they measure up against PNG, FLAC and Opus, and a place to try your own files. Until then, try <a href="https://greeky.org/sound-intact/">Sound, Intact</a>, about FLAC, or <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, about dithering.</p>
   </main>
 
   <footer class="site-footer">
@@ -199,6 +290,8 @@
       the <a href="https://commons.wikimedia.org/wiki/File:Red_fox_furbearing_mammal.jpg">fox</a> by Lissa Haggblom, U.S. Fish and Wildlife Service,
       the <a href="https://commons.wikimedia.org/wiki/File:Sunset_over_the_Ross_Sea_-_NOAA.jpg">sea</a> by Michael Van Woert, NOAA, and
       the <a href="https://commons.wikimedia.org/wiki/File:Mountain_Range_-_Sunset.jpg">mountains</a> by Tim Rains, National Park Service.
+      So are the recordings. The voice is Linda Johnson, reading for <a href="https://librivox.org/">LibriVox</a>, from the
+      <a href="https://keithito.com/LJ-Speech-Dataset/">LJ Speech</a> collection, and the orchestra is the Czech National Symphony Orchestra, from <a href="https://musopen.org/">Musopen</a>.
     </p>
   </footer>
 

@@ -7,10 +7,14 @@ import { minus } from "./charts.js";
 import { initHero } from "./hero.js";
 import { KINDS, LimitsSection, MapSection, MAP_HTML } from "./map-section.js";
 import { ChangeSection, LineSection, RunSection, SeenSection } from "./sections.js";
+import { BITS_HTML, GuessSection, HearSection, RoughSection, SliceSection } from "./sound-sections.js";
+import { MENU } from "./sounds.js";
 import { STEPS_HTML, StepsSection } from "./steps-section.js";
 
 const along = (label, max = 1000) => ({ kind: "range", key: "at", label, min: 0, max, toSlider: v => Math.round(v * max), fromSlider: v => v / max, format: v => `${Math.round(v * 100)}%` });
 const changeBy = (key, label) => ({ kind: "range", key, label, min: -40, max: 40, format: minus });
+const start = { sound: "music", at: 0.3013, volume: 0.5 };
+const HEIGHT = "Height of the wave, as the numbers in the file";
 const LITTLE = ["little", "tinyfox"], BIG = ["landscape", "fox", "sea", "mountains"];
 
 const SECTIONS = {
@@ -80,6 +84,48 @@ const SECTIONS = {
     controls: [],
     readout: [["raw", "Plain"], ["qoi", "As QOI"], ["each", "For each pixel"]],
     state: { picture: "noise" },
+  },
+  guess: {
+    type: GuessSection, sounds: [...MENU, "noise"],
+    versions: { original: "Sound", guesses: "Guesses", mistakes: "Misses" },
+    charts: [
+      { name: "guess", tall: true, side: HEIGHT, label: "Forty samples in a row, with the guess for each and how far it missed", caption: `<span class="key accent"></span>Real <span class="key ink"></span>Guess <span class="key second"></span>Miss` },
+      { name: "weights", side: "The four weights, all through the sound", label: "How the four weights change as the sound goes on", caption: `<span class="nowrap"><span class="key accent"></span>Last sample</span> <span class="nowrap"><span class="key second"></span>One before</span> <span class="nowrap"><span class="key third"></span>Two before</span> <span class="nowrap"><span class="key ink"></span>Three before</span>` },
+    ],
+    controls: [{ kind: "toggle", key: "loud", label: "Turn up misses" }],
+    readout: [["real", "Shaded sample"], ["guess", "Its guess"], ["miss", "Missed by"], ["weights", "Weights now"], ["before", "Typical sample"], ["after", "Typical miss"]],
+    state: { ...start, method: "original", loud: true },
+  },
+  rough: {
+    type: RoughSection, sounds: [...MENU, "silence"],
+    versions: null,
+    charts: [{ name: "choices", tall: true, side: "How far each guess missed", label: "Twenty misses in a row, each rounded to one of eight choices", caption: `Twenty samples. The lines are the eight choices.<br><span class="key accent"></span>Miss <span class="key ink"></span>Choice stored <span class="key second"></span>Error` }],
+    controls: [{ kind: "range", key: "scale", label: "Scale", min: 0, max: 15, format: v => `${v + 1} of 16` }, { kind: "toggle", key: "auto", label: "Pick the best" }],
+    readout: [["times", "This scale multiplies by"], ["most", "Biggest choice"], ["before", "Typical miss"], ["after", "Typical error"], ["best", "Best scale here"]],
+    state: { ...start, method: "original", scale: 0, auto: true },
+  },
+  slice: {
+    type: SliceSection, sounds: [...MENU, "beeps"],
+    versions: null,
+    charts: [
+      { name: "tries", side: "Typical error. Each line is ten times the one below", label: "The error left by each of the sixteen scales", caption: `The sixteen scales. <span class="key third"></span>The one used` },
+      { name: "rebuilt", side: HEIGHT, label: "The twenty samples, before and after", caption: `<span class="key grey"></span>Original <span class="key accent"></span>Rebuilt from the bits below` },
+    ],
+    after: BITS_HTML,
+    controls: [{ kind: "range", key: "part", label: "Bits", min: 0, max: 20, format: v => (v ? `Sample ${v}` : "Scale") }],
+    readout: [["says", "These bits say"], ["guess", "The guess"], ["back", "Rebuilt"], ["real", "Really"], ["number", "Slice"]],
+    state: { ...start, method: "original", part: 4 },
+  },
+  hear: {
+    type: HearSection, sounds: [...MENU, "beeps", "loud", "noise", "silence"],
+    versions: { original: "Original", qoa: "From QOA", lost: "What's lost" },
+    charts: [
+      { name: "wave", side: HEIGHT, label: "A close-up of the wave, before and after, with what was lost", caption: `<span class="key grey"></span>Original <span class="key accent"></span>From QOA <span class="key second"></span>Lost` },
+      { name: "levels", side: "Loudness in dB. 0 is the loudest there is", label: "How loud the sound is, and what was lost, all the way through", caption: `<span class="key accent"></span>The sound <span class="key second"></span>What's lost` },
+    ],
+    controls: [{ kind: "toggle", key: "loud", label: "Turn up losses" }],
+    readout: [["raw", "Plain"], ["qoa", "As QOA"], ["lost", "What's lost is"], ["changed", "Samples changed"]],
+    state: { ...start, method: "qoa", loud: false },
   },
 };
 

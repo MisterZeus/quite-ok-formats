@@ -83,6 +83,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1.25rem 3rem; }
 @media (min-width: 860px) {
   .demo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; gap: 2.5rem; }
 }
+.part { padding: 3rem 0 1.5rem; }
+.part h2 { margin: 0; font-size: 1.9rem; letter-spacing: -0.02em; color: var(--ink); }
+.part p { margin: 0.4rem 0 0; color: var(--muted); }
 .demo h2 { margin-top: 0; }
 .stage { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .hint { color: var(--muted); font-size: 0.95rem; }
@@ -107,10 +110,20 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 .chart.memory canvas { aspect-ratio: 4 / 1; }
 .chart.square canvas { aspect-ratio: 1; }
 .chart.kinds canvas { height: 24.5rem; }
+.chart.sound canvas { height: 12rem; }
+.chart.sound.tall canvas { height: 16rem; }
 .touchable { cursor: crosshair; }
 .chart figcaption { margin-top: 0.3rem; font-size: 0.85rem; color: var(--muted); text-align: center; }
 .key { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; margin: 0 0.4rem 0 0.6rem; vertical-align: -0.05rem; }
 dt .key { margin-left: 0; }
+.key.accent { background: var(--accent); }
+.key.second { background: var(--second); }
+.key.third { background: var(--third); }
+.key.ink { background: var(--fg); }
+.key.grey { background: var(--muted); }
+.stage canvas { transition: opacity 0.2s; }
+.stage.busy canvas { opacity: 0.5; transition-delay: 0.25s; }  /* still working on a new sound */
+.side { margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--muted); }
 .key[class*="trick-"] { background: var(--trick); }
 .trick-run { --trick: var(--trick-run); }
 .trick-seen { --trick: var(--trick-seen); }
@@ -156,6 +169,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .readout dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .readout .wide { grid-column: 1 / -1; }
 .readout .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
+@media (max-width: 47.99rem) { .readout .actions { flex-basis: 100%; justify-content: flex-end; } }  /* always on its own row, so it never drops down */
 dd:empty::before { content: "\2013"; }  /* hold the space until it's filled in */
 
 /* --- tables of numbers --- */
@@ -185,6 +199,15 @@ th { font-weight: 400; color: var(--muted); }
 .meanings thead th { padding-left: 0; text-align: left; }
 .meanings tbody th { width: 6rem; padding-left: 0; text-align: left; vertical-align: top; color: var(--fg); font-family: ui-monospace, "Roboto Mono", Menlo, monospace; }
 .meanings td { white-space: normal; text-align: left; vertical-align: top; }
+
+/* --- the bits of a slice --- */
+.bits { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.bits i {
+  padding: 0.25rem 0.45rem; font: 600 0.85rem/1.4 ui-monospace, "Roboto Mono", Menlo, monospace; cursor: pointer;
+  background: var(--faint); border-radius: 5px; border-bottom: 3px solid var(--accent);
+}
+.bits .scale { border-color: var(--third); }
+.bits .now { outline: 2px solid var(--fg); }
 
 /* --- explained terms (js/abbr-tips.js) --- */
 abbr[title] { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 0.15em; cursor: help; }

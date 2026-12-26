@@ -1,14 +1,15 @@
 # Quite OK Formats
 
 A scrollable, interactive web page that shows, in plain English, how the
-[Quite OK Image Format](https://qoiformat.org/) stores a picture without losing a pixel, and,
-in time, how the [Quite OK Audio Format](https://qoaformat.org/) stores sound. The rules for each
+[Quite OK Image Format](https://qoiformat.org/) stores a picture without losing a pixel, and
+how the [Quite OK Audio Format](https://qoaformat.org/) stores sound, losing a little. The rules for each
 fit on one page. Sibling to [Sound, Intact](https://github.com/MisterZeus/sound-intact),
 [Sound, Squeezed](https://github.com/MisterZeus/sound-squeezed),
 [Helpful Noise](https://github.com/MisterZeus/helpful-noise) and
 [Colour Dots](https://github.com/MisterZeus/colour-dots).
 
-The seven sections about pictures are built, as a prototype. Sound comes next: see [PLAN.md](PLAN.md).
+Seven sections about pictures and four about sound are built. Comparisons and the reader's own files come next:
+see [PLAN.md](PLAN.md). It's at <https://greeky.org/quite-ok-formats/>.
 
 No build step. ES modules need HTTP, so to run it locally:
 
@@ -29,14 +30,21 @@ python3 -m http.server
 | `js/sections.js` | Sections 1 to 4: reading order and the tricks |
 | `js/steps-section.js` | Section 5: a file, one chunk at a time |
 | `js/map-section.js` | Sections 6 and 7: which trick where, and what QOI is bad at |
+| `js/qoa.js` | QOA: the encoder and decoder. No DOM, no dependencies |
+| `js/sound-sections.js` | Sections 8 to 11: how QOA stores a sound |
+| `js/sound-demo.js` | Shared by those: versions, playing, getting ready |
+| `js/sounds.js`, `js/player.js` | The sounds, and playing them |
+| `js/there-and-back.js`, `js/away.js`, `js/away-worker.js` | A sound into a file and out again, on another thread |
+| `js/flac.js` | Opens the recordings. From Sound, Intact |
+| `js/random.js` | "Random" numbers that are always the same |
 | `js/charts.js` | Drawing helpers |
 | `js/hero.js` | The landscape in the header |
 | `js/demo.js`, `js/controls.js`, `js/address.js`, `js/abbr-tips.js`, `js/csp-report.js` | Shared with the sibling projects |
 
 ## Checks
 
-`tests/check.py` tests QOI and every section in Chrome, at four widths. If FFmpeg is
-installed, it must read our files and get the same pixels.
+`tests/check.py` tests QOI, QOA and every section in Chrome, at four widths. If FFmpeg is
+installed, it must read our files and get the same pixels. QOA files are compared with fingerprints of the official encoder's.
 
 ```sh
 pip install playwright         # once; it uses the Chrome you already have
@@ -48,5 +56,5 @@ It only tries Chrome. Test on a real phone too.
 
 ## Licence
 
-[Mozilla Public License 2.0](LICENSE). The photos in `photos/` are in the public domain;
+[Mozilla Public License 2.0](LICENSE). The photos in `photos/` and recordings in `sounds/` are in the public domain;
 their sources are in [PLAN.md](PLAN.md).
