@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Checks the page in a real browser. See README.md for how to run it.
+
+    python3 tests/check.py             every check
+    python3 tests/check.py links fits  only checks with these words in their name
+
+Any error in the console fails the check that caused it. Other sites are
+blocked, so running this never adds to the visitor count.
+"""
+
+import functools
+import http.server
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import traceback
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+SECTIONS = ("line", "runs", "seen", "change", "steps", "map", "limits")
+CHECKS = []
+
+
+def check(f):
+    CHECKS.append(f)
+    return f
+
+
+class Browser:
+    def __init__(self, chrome, base):
+        self.chrome, self.base, self.errors, self.contexts = chrome, base, [], []
+
+    def open(self, where="", width=390, height=800, **options):
+        context = self.chrome.new_context(viewport={"width": width, "height": height}, device_scale_factor=2, **options)
+        context.route(lambda url: not url.startswith((self.base, "data:", "blob:")), lambda route: route.abort())
+        self.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.on("console", self.heard)
+        page.goto(self.base + where, wait_until="domcontentloaded")
+        page.wait_for_timeout(500)
+        return page
+
+    def heard(self, message):
+        address = message.location.get("url", "")
+        ours = not address.startswith("http") or address.startswith(self.base)
+        if message.type in ("error", "warning") and ours:
+            self.errors.append(message.text)
+
+
+# --- helpers -------------------------------------------------------------------
+
+def visit(page, section):
+    page.eval_on_selector(f"#{section} .stage", "e => e.scrollIntoView()")
+    page.wait_for_function("s => { const d = [...document.querySelectorAll(`#${s} dd`)]; return d.length && d.every(e => e.textContent); }", arg=section, timeout=15000)
+    page.wait_for_timeout(150)
+
+
+def out(page, section, name):
+    return page.text_content(f"#{section} [data-out={name}]")
+
+
+def set_range(page, section, key, value):
+    page.eval_on_selector(f"#{section} input[id^=ctl-{key}-]", "(e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }", str(value))
+    page.wait_for_timeout(150)
+
+
+def choose(page, section, picture):
+    page.select_option(f"#{section} select", picture)
+    page.wait_for_timeout(500)
+
+
+def drawn(page, selector):
+    return page.eval_on_selector(selector, "c => c.toDataURL()")
+
+
+def qoi(page, script):
+    """Run a script with the page's own QOI, `Q`, its pictures, `P`, and some awkward ones, `odd`."""
+    return page.evaluate("""async script => {
+      const Q = await import('./js/qoi.js'), P = await import('./js/pictures.js'), M = await import('./js/map-section.js'), next = P.random(3), odd = [];
+      for (let t = 0; t < 100; t++) {
+        const w = 1 + Math.floor(next() * 70), h = 1 + Math.floor(next() * 40), channels = t % 2 ? 4 : 3, data = new Uint8ClampedArray(w * h * 4), most = [1, 3, 12, 40, 255][t % 5];
+        let px = [0, 0, 0, 255];
+        for (let i = 0; i < w * h; i++) {
+          if (next() < 0.6) px = px.map((v, k) => k === 3 ? (channels === 4 && next() < 0.1 ? Math.floor(next() * 256) : v) : (v + Math.floor((next() * 2 - 1) * most) + 256) & 255);
+          if (next() < 0.03) px = [0, 0, 0, channels === 4 ? 0 : 255];
+          data.set(px, i * 4);
+        }
+        odd.push({ w, h, channels, data });
+      }
+      return new (async () => {}).constructor('Q', 'P', 'M', 'odd', script)(Q, P, M, odd);
+    }""", script)
+
+
+# --- QOI itself -----------------------------------------------------------------
+
+@check
+def everything_comes_back(b):
+    bad = qoi(b.open(bypass_csp=True), """const bad = [], all = [...odd];
+      for (const k in P.PICTURES) all.push(await P.getPicture(k));
+      all.forEach((p, i) => { const back = Q.decode(Q.encode(p).file);
+        if (back.w !== p.w || back.h !== p.h || back.channels !== p.channels || back.data.some((v, k) => v !== p.data[k])) bad.push(i); });
+      return bad;""")
+    assert not bad, bad
+
+
+@check
+def other_decoders_agree(b):
+    """FFmpeg must read our files, and get the same pixels."""
+    if not shutil.which("ffmpeg"):
+        return print("      (no ffmpeg here, so other_decoders_agree did nothing)")
+    got = qoi(b.open(bypass_csp=True), """const list = [await P.getPicture('little'), await P.getPicture('tinyfox'), ...odd.slice(0, 12)];
+      return list.map(p => [Array.from(Q.encode(p).file), Array.from(p.data)]);""")
+    with tempfile.TemporaryDirectory() as d:
+        for i, (file, pixels) in enumerate(got):
+            path = Path(d) / f"{i}.qoi"
+            path.write_bytes(bytes(file))
+            done = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "rgba", "-"], capture_output=True)
+            assert done.stdout == bytes(pixels), f"picture {i}: {done.stderr.decode()}"
+
+
+@check
+def bad_files_are_refused(b):
+    got = qoi(b.open(bypass_csp=True), """const { file } = Q.encode(await P.getPicture('little')), tries = [file.slice(0, 10), file.slice(0, 200), new Uint8Array(40)];
+      const huge = file.slice(); huge[4] = 255; tries.push(huge);
+      const many = file.slice(); many[6] = 60; tries.push(many);
+      return tries.map(f => { try { Q.decode(f); return 'opened'; } catch (e) { return e.message; } });""")
+    assert all("QOI" in m or "early" in m for m in got), got
+
+
+@check
+def chunks_cover_the_file(b):
+    got = qoi(b.open(bypass_csp=True), """const bad = [];
+      odd.forEach((p, n) => { const { chunks, file, kinds } = Q.encode(p); let at = Q.HEADER, px = 0;
+        for (let i = 0; i < chunks.length; i += 4) { const [kind, first, many, from] = chunks.subarray(i, i + 4);
+          if (from !== at || first !== px || kinds.subarray(first, first + many).some(k => k !== kind)) { bad.push(n); break; }
+          at += Q.COST[kind]; px += many; }
+        if (at + 8 !== file.length || px !== p.w * p.h) bad.push(n); });
+      return bad;""")
+    assert not got, got
+
+
+# --- what the text says -----------------------------------------------------------
+
+@check
+def text_matches_the_numbers(b):
+    got = qoi(b.open(bypass_csp=True), """const out = {};
+      for (const k in P.PICTURES) { const p = await P.getPicture(k), m = { ...Q.encode(p), picture: p }; out[k] = { size: m.file.length / p.w / p.h / 3, each: m.file.length / p.w / p.h, ...M.shares(m) }; }
+      return out;""")
+    size = {k: v["size"] for k, v in got.items()}
+    assert 0.015 < size["landscape"] < 0.025 and 0.605 <= size["fox"] < 0.615, size
+    assert got["landscape"]["pixels"][0] > 0.95 and got["fox"]["pixels"][0] < 0.05, got["fox"]
+    assert got["fox"]["pixels"][3] > 0.75 and got["fox"]["pixels"][2] > 0.1, got["fox"]
+    assert got["sea"]["used"][4] > 2 * got["sea"]["pixels"][4], got["sea"]
+    assert 1.33 < size["noise"] < 1.34 and got["noise"]["pixels"][4] > 0.99, got["noise"]
+    assert 0.125 / got["dither"]["each"] < 0.25 and got["dither"]["pixels"][0] + got["dither"]["pixels"][1] > 0.999, got["dither"]
+    assert all(v < 1 for k, v in size.items() if k != "noise"), size
+
+
+@check
+def green_leads(b):
+    """Section 4: at every change in green, most of the photo's specks sit in the box that slides with it."""
+    page = b.open()
+    visit(page, "change")
+    for green in (-14, 0, 14):
+        set_range(page, "change", "green", green)
+        assert float(out(page, "change", "fits").split("%")[0]) > 90, out(page, "change", "fits")
+
+
+# --- the page ---------------------------------------------------------------------
+
+@check
+def every_section_works(b):
+    page = b.open()
+    for s in SECTIONS:
+        visit(page, s)
+        for c in page.query_selector_all(f"#{s} canvas"):
+            assert c.evaluate("c => new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data).size > 3"), f"{s} drew nothing"
+    assert out(page, "line", "changed") == "0"
+
+
+@check
+def pictures_can_be_changed(b):
+    page = b.open()
+    for s in SECTIONS:
+        visit(page, s)
+        for p in page.eval_on_selector_all(f"#{s} select option", "o => o.map(e => e.value)"):
+            before = drawn(page, f"#{s} canvas[data-chart=picture]") if s != "change" else None
+            choose(page, s, p)
+            assert before is None or p == page.eval_on_selector(f"#{s} select", "e => e.options[0].value") or drawn(page, f"#{s} canvas[data-chart=picture]") != before or s in ("map", "limits"), (s, p)
+        page.click(f"#{s} .actions button:text-is('Reset')")
+
+
+@check
+def stepping_through(b):
+    page = b.open()
+    visit(page, "steps")
+    set_range(page, "steps", "at", 0)
+    assert page.is_disabled("#steps .steps button:text-is('Back')") and "Chunk 1 of" in page.text_content("#steps caption")
+    seen = set()
+    for _ in range(90):
+        page.click("#steps .steps button:text-is('Next')")
+        page.wait_for_timeout(25)
+        seen.add(page.text_content("#steps .meanings tbody tr td"))
+    assert "Chunk 91 of" in page.text_content("#steps caption") and len(seen) >= 3, seen
+    set_range(page, "steps", "at", 1000)
+    assert page.is_disabled("#steps .steps button:text-is('Next')") and out(page, "steps", "pixels") == "1,200"
+    page.click("#steps canvas", position={"x": 5, "y": 5})
+    page.wait_for_timeout(100)
+    assert "Chunk 1 of" in page.text_content("#steps caption")
+
+
+@check
+def every_step_explained(b):
+    """The bits listed must be the bits in the file."""
+    got = qoi(b.open(bypass_csp=True), """const { meanings } = await import('./js/steps-section.js'), { colourOf } = await import('./js/picture-demo.js'), bad = [], kindsSeen = new Set();
+      for (const name of ['little', 'tinyfox', 'mountains']) { const p = await P.getPicture(name), { chunks, file } = Q.encode(p);
+        for (let i = 0; i < Math.min(chunks.length, 8000); i += 4) { const [kind, first, , at] = chunks.subarray(i, i + 4); kindsSeen.add(kind);
+          const said = meanings(kind, file, at, colourOf(p, first - 1), colourOf(p, first)).map(m => m[0]).join('');
+          const real = Array.from(file.subarray(at, at + Q.COST[kind]), v => v.toString(2).padStart(8, '0')).join('');
+          if (said !== real) bad.push([name, i]); } }
+      return [bad.slice(0, 5), kindsSeen.size];""")
+    assert got == [[], 5], got
+
+
+@check
+def jumping_to_seen(b):
+    page = b.open()
+    visit(page, "seen")
+    for _ in range(5):
+        page.click("#seen button:text-is('Next one used')")
+        page.wait_for_timeout(60)
+        assert out(page, "seen", "there") == "This very colour" and out(page, "seen", "stored").startswith("Yes")
+
+
+@check
+def downloads(b):
+    page = b.open()
+    visit(page, "line")
+    with page.expect_download() as d:
+        page.click("#line .download")
+    data = Path(d.value.path()).read_bytes()
+    assert d.value.suggested_filename == "little-landscape.qoi" and data[:4] == b"qoif" and f"{len(data)} bytes" in out(page, "line", "qoi")
+
+
+@check
+def fits_the_screen(b):
+    for width in (320, 390, 768, 1200):
+        page = b.open(width=width)
+        for s in SECTIONS:
+            visit(page, s)
+        wide = page.evaluate("document.documentElement.scrollWidth")
+        assert wide <= width, f"{wide} px wide on a {width} px screen"
+
+
+@check
+def nothing_jumps(b):
+    """Moving a slider, or stepping, must not change a section's height."""
+    page, moved = b.open(), []
+    for s, key, values in (("line", "at", (0, 600, 1199)), ("runs", "row", (0, 100, 200, 300, 359)), ("seen", "at", (0, 300, 700, 761, 1199)), ("steps", "at", range(0, 1001, 40)), ("change", "green", (-40, 0, 14, 40))):
+        visit(page, s)
+        tall = set()
+        for v in values:
+            set_range(page, s, key, v)
+            tall.add(page.eval_on_selector(f"#{s} .stage", "e => Math.round(e.getBoundingClientRect().height)"))
+        if max(tall) - min(tall) > 1:
+            moved.append((s, tall))
+    assert not moved, moved
+
+
+@check
+def links_and_modules(b):
+    page = b.open()
+    broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
+    assert not broken, broken
+    html = (ROOT / "index.html").read_text()
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html]
+    assert not missing, f"no modulepreload for {missing}"
+
+
+@check
+def still_when_asked(b):
+    page = b.open(reduced_motion="reduce")
+    first = drawn(page, ".hero-picture")
+    page.wait_for_timeout(700)
+    assert drawn(page, ".hero-picture") == first and page.locator(".hero-pause").is_hidden()
+
+
+def main():
+    words = sys.argv[1:]
+    http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base, failed = f"http://127.0.0.1:{server.server_port}/", 0
+    with sync_playwright() as p:
+        chrome = p.chromium.launch(channel="chrome")
+        for f in CHECKS:
+            if words and not any(w in f.__name__ for w in words):
+                continue
+            b = Browser(chrome, base)
+            try:
+                f(b)
+                assert not b.errors, f"errors in the console: {b.errors[:3]}"
+                print(f"ok    {f.__name__}")
+            except Exception as e:
+                failed += 1
+                print(f"FAIL  {f.__name__}: {e if isinstance(e, AssertionError) else traceback.format_exc()}")
+            for c in b.contexts:
+                c.close()
+        chrome.close()
+    print(f"{failed} failed" if failed else "All passed")
+    sys.exit(bool(failed))
+
+
+if __name__ == "__main__":
+    main()

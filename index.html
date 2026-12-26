@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quite OK Formats: an interactive guide to QOI</title>
+  <meta name="description" content="See how the Quite OK Image Format stores a picture without losing a single pixel, using rules that fit on one page: an interactive guide in plain English.">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self'; img-src 'self' data: https://greeky.goatcounter.com; connect-src 'self' https://greeky.report-uri.com https://greeky.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <script type="text/json" id="csp-report-uri">
+  {"keys" : ["blockedURI", "columnNumber", "disposition", "documentURI", "effectiveDirective", "lineNumber", "originalPolicy", "referrer", "sample", "sourceFile", "statusCode", "violatedDirective"],
+  "reportUri" : "https://greeky.report-uri.com/r/d/csp/enforce"}
+  </script>
+  <script src="js/csp-report.js"></script>
+  <link rel="canonical" href="https://greeky.org/quite-ok-formats/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://greeky.org/quite-ok-formats/">
+  <meta property="og:title" content="Quite OK Formats: an interactive guide to QOI">
+  <meta property="og:description" content="See how the Quite OK Image Format stores a picture without losing a single pixel, using rules that fit on one page: an interactive guide in plain English.">
+  <link rel="stylesheet" href="style.css">
+  <!-- Every module main.js leads to, so they download together. Add new ones here. -->
+  <link rel="modulepreload" href="js/abbr-tips.js">
+  <link rel="modulepreload" href="js/address.js">
+  <link rel="modulepreload" href="js/charts.js">
+  <link rel="modulepreload" href="js/controls.js">
+  <link rel="modulepreload" href="js/demo.js">
+  <link rel="modulepreload" href="js/hero.js">
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/map-section.js">
+  <link rel="modulepreload" href="js/picture-demo.js">
+  <link rel="modulepreload" href="js/pictures.js">
+  <link rel="modulepreload" href="js/qoi.js">
+  <link rel="modulepreload" href="js/sections.js">
+  <link rel="modulepreload" href="js/steps-section.js">
+  <link rel="modulepreload" href="js/tricks.js">
+  <script data-goatcounter="https://greeky.goatcounter.com/count" async
+    src="https://gc.zgo.at/count.v5.js"
+    integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
+    crossorigin="anonymous"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath fill=%22%23c98a1b%22 d=%22M1 1h4v4H1zM6 1h4v4H6zM11 1h4v4h-4zM1 6h4v4H1zM6 6h4v4H6z%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="hero">
+  <a class="source-link" href="https://github.com/MisterZeus/quite-ok-formats"><svg
+      aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor"
+        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>Source code</a>
+    <h1>Quite OK Formats</h1>
+    <div class="hero-card">
+      <p>Two file formats, one page of rules each. Pictures first; sound is on its way.</p>
+    </div>
+  </header>
+
+  <main>
+    <noscript><p class="no-js">This page's demos need JavaScript, which is switched off. You can still read the text.</p></noscript>
+    <details class="contents">
+      <summary>Contents</summary>
+      <nav aria-label="Contents">
+        <ol>
+          <li><a href="#line">One long line</a></li>
+          <li><a href="#runs">Same again</a></li>
+          <li><a href="#seen">Seen it before</a></li>
+          <li><a href="#change">A small change</a></li>
+          <li><a href="#steps">The whole file, step by step</a></li>
+          <li><a href="#map">Which trick where?</a></li>
+          <li><a href="#limits">What it's bad at</a></li>
+        </ol>
+      </nav>
+    </details>
+
+    <section class="demo" id="line" data-section="line">
+      <div class="text">
+        <h2>1. One long line</h2>
+        <p>To a computer, a picture is a grid of <abbr title="The tiny squares of one colour that make up a picture">pixels</abbr>. Each pixel is three numbers from 0 to 255: how much red, how much green and how much blue. Stored plainly, that's 3 <abbr title="A byte holds one number from 0 to 255">bytes</abbr> for every pixel.</p>
+        <p><strong>QOI</strong>, the Quite OK Image Format, reads the pixels as you'd read a page: left to right, then down to the next row. So the grid turns into <em>one long line</em>, and each pixel has just one neighbour that matters, which is the one before it.</p>
+        <p>QOI is <abbr title="Nothing is lost: you get back exactly what you put in">lossless</abbr>. Open the file, and every pixel comes back exactly as it was. PNG promises the same, but its rules take many pages. All of QOI's fit on one, so by section 5 you'll have seen the lot.</p>
+        <p class="hint">Move the slider, or tap the picture. The numbers underneath are from a real file, made and opened again on this page.</p>
+        <p class="hint download-hint"><em>Download .qoi</em> saves the file. Your phone's gallery probably can't open it, but GIMP and IrfanView can.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>QOI was made by Dominic Szablewski, who announced it in November 2021 and settled the <a href="https://qoiformat.org/qoi-specification.pdf">specification</a> that December. There's more at <a href="https://qoiformat.org/">qoiformat.org</a>.</p>
+          <p>A file starts with 14 bytes: the letters “qoif”, the width, the height, whether the picture can be see-through, and a note about its colours. It ends with seven bytes of 0 and one of 1.</p>
+          <p>This page has its own encoder and decoder, written from the specification. In our tests, its files are the same, byte for byte, as the ones from the official code.</p>
+          <p>The photos on this page are QOI files too. Your browser can't open those by itself, so the page does it.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="runs" data-section="runs">
+      <div class="text">
+        <h2>2. Same again</h2>
+        <p>In a drawing, a logo or a screenshot, most pixels are the same colour as the one before. So the first trick is to say “same again”, and how many times.</p>
+        <p>That takes <em>one byte for up to 62 pixels</em>. Stored plainly, 62 pixels would take 186 bytes.</p>
+        <p>It's wonderful for flat colour, and nearly useless for a photo. Even a clear blue sky is full of tiny differences.</p>
+        <p class="hint">Tap a row of the landscape. Then switch to <em>Fox</em> and hunt for a long stretch.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is called <strong>run-length encoding</strong>, and the byte is <code>QOI_OP_RUN</code>. Two bits say which trick it is, and six hold the length.</p>
+          <p>Six bits could count to 64. The last two values are taken, as they mark a pixel stored in full (<a href="#steps">section 5</a>), so runs stop at 62. Longer ones just need another byte.</p>
+          <p>A run can carry on from the end of one row to the start of the next. The cost shown here is for the bytes that begin in this row.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="seen" data-section="seen">
+      <div class="text">
+        <h2>3. Seen it before</h2>
+        <p>Pictures often go back to a colour they've used already: a window, then wall, then another window. So QOI remembers 64 recent colours, and can point to one with a <em>single byte</em>.</p>
+        <p>Searching all 64 for every pixel would be slow. Instead, a small sum turns each colour into a number from 0 to 63, and that's the only place it can be. One look is enough.</p>
+        <p>The catch is that two colours can land on the same place. The newer one simply pushes the older one out. Nothing goes wrong. That colour will just cost a little more next time.</p>
+        <p class="hint">Press <em>Next one used</em> to jump between the pixels that were found this way.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The sum is red × 3 + green × 5 + blue × 7 + <abbr title="How solid the pixel is: 0 is see-through, and 255 is solid">alpha</abbr> × 11, and the place is what's left after dividing by 64. So 4,353 gives place 1, as 64 goes into it 68 times with 1 left over. It's a very simple <strong>hash</strong>. These pictures are solid, so alpha is always 255.</p>
+          <p>The byte is <code>QOI_OP_INDEX</code>. The file never holds the list of colours. The decoder fills its own 64 places by the same rule as it goes, so both sides always agree.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="change" data-section="change">
+      <div class="text">
+        <h2>4. A small change</h2>
+        <p>In a photo, neighbours are rarely the same, but they're usually close. So QOI can store <em>how much the colour changed</em> instead of the colour.</p>
+        <p>If red, green and blue each go down by no more than 2, or up by no more than 1, it all fits in <em>one byte</em>.</p>
+        <p>For anything a bit bigger there's a <em>two-byte</em> version, with a clever idea in it. When light changes across a photo, red, green and blue tend to rise and fall <em>together</em>. So QOI stores the change in green, and then only how far red and blue <em>differ from green</em>.</p>
+        <p class="hint">Move <em>Green</em> and watch the specks, which are real changes from the photo. They slide along the diagonal, and the two-byte box slides with them.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>One byte is <code>QOI_OP_DIFF</code>: two bits each for red, green and blue, from −2 to 1. Two bytes are <code>QOI_OP_LUMA</code>: six bits for green, from −32 to 31, and four each for red and blue, from −8 to 7 around green's change.</p>
+          <p>Green leads because it does most to how bright a colour looks. <em>Luma</em> means brightness.</p>
+          <p>Changes wrap around, so going from 255 up to 0 counts as a change of 1. The chart leaves those out, as they're rare.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="steps" data-section="steps">
+      <div class="text">
+        <h2>5. The whole file, step by step</h2>
+        <p>If no trick works, QOI gives up and stores the pixel <em>in full</em>. That takes 4 bytes: one to say so, and three for the colour. It's one more than storing it plainly.</p>
+        <p>And that's everything. For each pixel, QOI tries the tricks in order, and uses the first that fits:</p>
+        <ol>
+          <li><strong>Same again?</strong> Add one to the count.</li>
+          <li><strong>Seen it?</strong> Point to its place.</li>
+          <li><strong>Tiny change?</strong> One byte.</li>
+          <li><strong>Small change?</strong> Two bytes.</li>
+          <li><strong>None of those?</strong> Store it in full.</li>
+        </ol>
+        <p class="hint">Press <em>Next</em> to walk through a real file, or tap the picture. The marked bytes are the ones that store the marked pixels.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>Each step is a <strong>chunk</strong>. Its first two bits say which trick it is: 11, 00, 01 or 10. A pixel in full starts with eight bits, 11111110, called <code>QOI_OP_RGB</code>.</p>
+          <p>There's one more, for pictures with see-through parts. When a pixel's alpha changes, it's stored in full with 5 bytes, starting 11111111: <code>QOI_OP_RGBA</code>. No picture on this page needs it, but our encoder and decoder both know it.</p>
+          <p>Every chunk is a whole number of bytes, and nothing needs a second look. That's a big part of why QOI is fast. The bytes here are in <abbr title="Counting in sixteens, with the digits 0 to 9 and then A to F. Two digits make a byte">hexadecimal</abbr>.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="map" data-section="map">
+      <div class="text">
+        <h2>6. Which trick where?</h2>
+        <p>Here's a full-size picture, with each pixel tinted by the trick that stored it. You can see how QOI's day went.</p>
+        <p>In the fox, nearly everything is a <em>small change</em>, with <em>tiny</em> ones where it's smooth and out of focus. Pixels stored <em>in full</em> gather at sharp edges, where the colour jumps.</p>
+        <p>In the drawn landscape, almost every pixel is <em>same again</em>. It shrinks to about 2% of its plain size, where the fox only gets to about 61%.</p>
+        <p class="hint">Compare the two columns. In the sea, a few pixels in full take up more than their share of the bytes.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The columns are shares of the pixels, and of the bytes in the file. The bytes don't quite reach 100%, because of the 22 bytes at the start and end.</p>
+          <p>The photos are 480 by 360 pixels, shrunk from JPEGs. Shrinking hides most of the marks JPEG leaves.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="limits" data-section="limits">
+      <div class="text">
+        <h2>7. What it's bad at</h2>
+        <p>Because a pixel in full costs 4 bytes, QOI can make a picture <em>bigger</em>. Pure noise has no pattern at all, so nearly every pixel is stored in full, and the file grows by a third.</p>
+        <p>The black and white fox shows a quieter weakness. It has only two colours, so “seen it” always works, and it shrinks a lot. But a whole byte to say “black” or “white” is wasteful, when one <abbr title="A single 0 or 1. Eight make a byte">bit</abbr> would do. Stored that way, it would be less than a quarter of the size.</p>
+        <p>QOI doesn't chase those last savings. It looks at each pixel once, picks a trick and moves on. The aim is in the name: <em>quite OK</em>, and quick.</p>
+        <p class="hint">Pick each picture and guess where its bar will be.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>PNG, ZIP and most others add a last step called <strong>entropy coding</strong>, which gives common things shorter codes than rare ones. QOI leaves it out. That keeps it simple and fast, and leaves some space unsaved.</p>
+          <p>The worst case with no see-through parts is 4 bytes a pixel against 3, plus 22 bytes: a third bigger.</p>
+          <p>The dots are an <strong>ordered dither</strong>. <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> shows how those work.</p>
+        </details>
+      </div>
+    </section>
+
+    <p class="next">That's the whole of QOI. Next to come is its sibling for sound, QOA, which does lose something. Until then, try <a href="https://greeky.org/sound-intact/">Sound, Intact</a>, about FLAC, or <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, about dithering.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Made by <a href="https://greeky.org/">Greeky</a>, along with some other
+      small tools. The <a href="https://github.com/MisterZeus/quite-ok-formats">source
+      code</a> is on GitHub. QOI and QOA are by <a href="https://phoboslab.org/">Dominic Szablewski</a>, who had
+      no part in this page. The photos are in the public domain:
+      the <a href="https://commons.wikimedia.org/wiki/File:Red_fox_furbearing_mammal.jpg">fox</a> by Lissa Haggblom, U.S. Fish and Wildlife Service,
+      the <a href="https://commons.wikimedia.org/wiki/File:Sunset_over_the_Ross_Sea_-_NOAA.jpg">sea</a> by Michael Van Woert, NOAA, and
+      the <a href="https://commons.wikimedia.org/wiki/File:Mountain_Range_-_Sunset.jpg">mountains</a> by Tim Rains, National Park Service.
+    </p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
