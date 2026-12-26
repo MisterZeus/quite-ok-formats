@@ -17,6 +17,11 @@
   <meta property="og:url" content="https://greeky.org/quite-ok-formats/">
   <meta property="og:title" content="Quite OK Formats: an interactive guide to QOI and QOA">
   <meta property="og:description" content="See how the Quite OK formats store a picture perfectly, and a sound nearly so, using rules that fit on one page each: an interactive guide in plain English.">
+  <meta property="og:image" content="https://greeky.org/quite-ok-formats/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A little landscape of square pixels. The top half shows its own colours, and the bottom half the coloured tricks that store it. Beside it, the title Quite OK Formats">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
   <!-- Every module main.js leads to, so they download together. Add new ones here. -->
   <link rel="modulepreload" href="js/abbr-tips.js">
@@ -42,6 +47,11 @@
   <link rel="modulepreload" href="js/sounds.js">
   <link rel="modulepreload" href="js/there-and-back.js">
   <link rel="modulepreload" href="js/qoa.js">
+  <link rel="modulepreload" href="js/more-pictures.js">
+  <link rel="modulepreload" href="js/more-sounds.js">
+  <link rel="modulepreload" href="js/own-files.js">
+  <link rel="modulepreload" href="js/png.js">
+  <link rel="modulepreload" href="js/wav.js">
   <script data-goatcounter="https://greeky.goatcounter.com/count" async
     src="https://gc.zgo.at/count.v5.js"
     integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
@@ -54,8 +64,9 @@
       aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor"
         d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>Source code</a>
     <h1>Quite OK Formats</h1>
+    <canvas class="hero-picture" aria-hidden="true"></canvas>
     <div class="hero-card">
-      <p>Two file formats, one page of rules each. One keeps everything, and one knows what to lose.</p>
+      <p>Two file formats, one page of rules each. One loses nothing, and the other only a little.</p>
     </div>
   </header>
 
@@ -64,18 +75,32 @@
     <details class="contents">
       <summary>Contents</summary>
       <nav aria-label="Contents">
-        <ol>
+        <p><a href="#pictures">Part 1: Pictures</a></p>
+        <ol start="1">
           <li><a href="#line">One long line</a></li>
           <li><a href="#runs">Same again</a></li>
           <li><a href="#seen">Seen it before</a></li>
           <li><a href="#change">A small change</a></li>
           <li><a href="#steps">The whole file, step by step</a></li>
+          <li><a href="#clear">See-through pictures</a></li>
           <li><a href="#map">Which trick where?</a></li>
           <li><a href="#limits">What it's bad at</a></li>
+          <li><a href="#broken">When a file is damaged</a></li>
+        </ol>
+        <p><a href="#sound">Part 2: Sound</a></p>
+        <ol start="10">
           <li><a href="#guess">Guess the next sample</a></li>
           <li><a href="#rough">Eight choices</a></li>
           <li><a href="#slice">Twenty samples, 64 bits</a></li>
           <li><a href="#hear">Hear what's lost</a></li>
+          <li><a href="#crackle">When a sound is damaged</a></li>
+        </ol>
+        <p><a href="#compare">Part 3: Was it worth it?</a></p>
+        <ol start="15">
+          <li><a href="#png">QOI against PNG</a></li>
+          <li><a href="#others">QOA against FLAC and Opus</a></li>
+          <li><a href="#your-picture">Try your own picture</a></li>
+          <li><a href="#your-sound">Try your own sound</a></li>
         </ol>
       </nav>
     </details>
@@ -89,10 +114,10 @@
 
     <section class="demo" id="line" data-section="line">
       <div class="text">
-        <h2>1. One long line</h2>
+        <h3>1. One long line</h3>
         <p>To a computer, a picture is a grid of <abbr title="The tiny squares of one colour that make up a picture">pixels</abbr>. Each pixel is three numbers from 0 to 255: how much red, how much green and how much blue. Stored plainly, that's 3 <abbr title="A byte holds one number from 0 to 255">bytes</abbr> for every pixel.</p>
         <p><strong>QOI</strong>, the Quite OK Image Format, reads the pixels as you'd read a page: left to right, then down to the next row. So the grid turns into <em>one long line</em>, and each pixel has just one neighbour that matters, which is the one before it.</p>
-        <p>QOI is <abbr title="Nothing is lost: you get back exactly what you put in">lossless</abbr>. Open the file, and every pixel comes back exactly as it was. PNG promises the same, but its rules take many pages. All of QOI's fit on one, so by section 5 you'll have seen the lot.</p>
+        <p>QOI is <abbr title="Nothing is lost: you get back exactly what you put in">lossless</abbr>. Open the file, and every pixel comes back exactly as it was. PNG promises the same, but its rules take many pages. All of QOI's fit on one, so by section 6 you'll have seen the lot.</p>
         <p class="hint">Move the slider, or tap the picture. The numbers underneath are from a real file, made and opened again on this page.</p>
         <p class="hint download-hint"><em>Download .qoi</em> saves the file. Your phone's gallery probably can't open it, but GIMP and IrfanView can.</p>
         <details class="extra">
@@ -107,7 +132,7 @@
 
     <section class="demo" id="runs" data-section="runs">
       <div class="text">
-        <h2>2. Same again</h2>
+        <h3>2. Same again</h3>
         <p>In a drawing, a logo or a screenshot, most pixels are the same colour as the one before. So the first trick is to say “same again”, and how many times.</p>
         <p>That takes <em>one byte for up to 62 pixels</em>. Stored plainly, 62 pixels would take 186 bytes.</p>
         <p>It's wonderful for flat colour, and nearly useless for a photo. Even a clear blue sky is full of tiny differences.</p>
@@ -125,7 +150,7 @@
 
     <section class="demo" id="seen" data-section="seen">
       <div class="text">
-        <h2>3. Seen it before</h2>
+        <h3>3. Seen it before</h3>
         <p>Pictures often go back to a colour they've used already: a window, then wall, then another window. So QOI remembers 64 recent colours, and can point to one with a <em>single byte</em>.</p>
         <p>Searching all 64 for every pixel would be slow. Instead, a small sum turns each colour into a number from 0 to 63, and that's the only place it can be. One look is enough.</p>
         <p>The catch is that two colours can land on the same place. The newer one simply pushes the older one out. Nothing goes wrong. That colour will just cost a little more next time.</p>
@@ -140,7 +165,7 @@
 
     <section class="demo" id="change" data-section="change">
       <div class="text">
-        <h2>4. A small change</h2>
+        <h3>4. A small change</h3>
         <p>In a photo, neighbours are rarely the same, but they're usually close. So QOI can store <em>how much the colour changed</em> instead of the colour.</p>
         <p>If red, green and blue each go down by no more than 2, or up by no more than 1, it all fits in <em>one byte</em>.</p>
         <p>For anything a bit bigger there's a <em>two-byte</em> version, with a clever idea in it. When light changes across a photo, red, green and blue tend to rise and fall <em>together</em>. So QOI stores the change in green, and then only how far red and blue <em>differ from green</em>.</p>
@@ -156,9 +181,9 @@
 
     <section class="demo" id="steps" data-section="steps">
       <div class="text">
-        <h2>5. The whole file, step by step</h2>
+        <h3>5. The whole file, step by step</h3>
         <p>If no trick works, QOI gives up and stores the pixel <em>in full</em>. That takes 4 bytes: one to say so, and three for the colour. It's one more than storing it plainly.</p>
-        <p>And that's everything. For each pixel, QOI tries the tricks in order, and uses the first that fits:</p>
+        <p>And that's everything, for a picture with no see-through parts. For each pixel, QOI tries the tricks in order, and uses the first that fits:</p>
         <ol>
           <li><strong>Same again?</strong> Add one to the count.</li>
           <li><strong>Seen it?</strong> Point to its place.</li>
@@ -170,15 +195,31 @@
         <details class="extra">
           <summary>The technical bit</summary>
           <p>Each step is a <strong>chunk</strong>. Its first two bits say which trick it is: 11, 00, 01 or 10. A pixel in full starts with eight bits, 11111110, called <code>QOI_OP_RGB</code>.</p>
-          <p>There's one more, for pictures with see-through parts. When a pixel's alpha changes, it's stored in full with 5 bytes, starting 11111111: <code>QOI_OP_RGBA</code>. No picture on this page needs it, but our encoder and decoder both know it.</p>
+          <p>There's one more, for pictures with see-through parts. That's in <a href="#clear">section 6</a>.</p>
           <p>Every chunk is a whole number of bytes, and nothing needs a second look. That's a big part of why QOI is fast. The bytes here are in <abbr title="Counting in sixteens, with the digits 0 to 9 and then A to F. Two digits make a byte">hexadecimal</abbr>.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="clear" data-section="clear">
+      <div class="text">
+        <h3>6. See-through pictures</h3>
+        <p>Game characters, stickers and logos need parts you can see through. So a pixel can have a fourth number, <strong>alpha</strong>, which says how solid it is: 0 is nothing at all, and 255 is solid.</p>
+        <p>That adds just <em>one more rule</em>. When alpha changes, QOI stores the pixel in full, with alpha as well, in 5 bytes. When it stays the same, the usual tricks work as before.</p>
+        <p>So the empty space around a cut-out costs almost nothing. The edges are the dear part. A soft edge has pixels that are partly see-through, and most of them need all 5 bytes.</p>
+        <p class="hint">Turn on <em>Show tricks</em> to see where the bytes go. Then turn off <em>Soft edges</em>, and see how the size falls and the edges look.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This chunk is <code>QOI_OP_RGBA</code>, and it begins with eight bits: 11111111. Now you really have seen the whole format.</p>
+          <p>The colour of a pixel that can't be seen at all still counts. QOI keeps it, as it's lossless. In this picture they're all 0, 0, 0, 0, which happens to be what the 64 places start with, so even the first one is <em>seen it</em>.</p>
+          <p>The cloud is about 70% solid all over. Inside it alpha doesn't change, so it's cheap.</p>
         </details>
       </div>
     </section>
 
     <section class="demo" id="map" data-section="map">
       <div class="text">
-        <h2>6. Which trick where?</h2>
+        <h3>7. Which trick where?</h3>
         <p>Here's a full-size picture, with each pixel tinted by the trick that stored it. You can see how QOI's day went.</p>
         <p>In the fox, nearly everything is a <em>small change</em>, with <em>tiny</em> ones where it's smooth and out of focus. Pixels stored <em>in full</em> gather at sharp edges, where the colour jumps.</p>
         <p>In the drawn landscape, almost every pixel is <em>same again</em>. It shrinks to about 2% of its plain size, where the fox only gets to about 61%.</p>
@@ -193,7 +234,7 @@
 
     <section class="demo" id="limits" data-section="limits">
       <div class="text">
-        <h2>7. What it's bad at</h2>
+        <h3>8. What it's bad at</h3>
         <p>Because a pixel in full costs 4 bytes, QOI can make a picture <em>bigger</em>. Pure noise has no pattern at all, so nearly every pixel is stored in full, and the file grows by a third.</p>
         <p>The black and white fox shows a quieter weakness. It has only two colours, so “seen it” always works, and it shrinks a lot. But a whole byte to say “black” or “white” is wasteful, when one <abbr title="A single 0 or 1. Eight make a byte">bit</abbr> would do. Stored that way, it would be less than a quarter of the size.</p>
         <p>QOI doesn't chase those last savings. It looks at each pixel once, picks a trick and moves on. The aim is in the name: <em>quite OK</em>, and quick.</p>
@@ -207,6 +248,22 @@
       </div>
     </section>
 
+    <section class="demo" id="broken" data-section="broken">
+      <div class="text">
+        <h3>9. When a file is damaged</h3>
+        <p>Files get damaged now and then, by a bad memory card or a broken download. What does that do to a QOI file? Here we flip a few <abbr title="Binary digits: ones and zeros. Eight make a byte">bits</abbr> of a real one, and open it anyway.</p>
+        <p>Nothing in the file says that anything is wrong. QOI has no <abbr title="A number worked out from the rest of a file, so that damage can be noticed">checksum</abbr>, so the page has to compare it with the original to find out.</p>
+        <p>Often the damage soon <em>heals</em>. A wrong colour is passed on from pixel to pixel, but only until one is stored in full, or found among the 64. At other times a run gets longer or shorter, and everything after it <em>slides sideways</em>.</p>
+        <p class="hint">Press <em>Flip other bits</em> a few times. <em>Changes</em> shows even the faintest differences.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The 14 bytes at the start and 8 at the end are left alone, as damage there would mostly just stop the file from opening. If the file runs out early, the rest is filled with the last colour.</p>
+          <p>PNG has a checksum for each part of the file, so a decoder can refuse one that's damaged. QOI leaves that to whatever stores or sends the file, which often has its own.</p>
+          <p>A wrong colour also goes into the 64 places, so a small mistake can turn up again much further down.</p>
+        </details>
+      </div>
+    </section>
+
     <div class="part" id="sound">
       <h2>Part 2: Sound</h2>
       <p>The same author later did the same for sound. It's just as simple, but this time something has to go.</p>
@@ -214,7 +271,7 @@
 
     <section class="demo" id="guess" data-section="guess">
       <div class="text">
-        <h2>8. Guess the next sample</h2>
+        <h3>10. Guess the next sample</h3>
         <p>To a computer, sound is one long line of numbers already. Each one is the height of the sound wave at an instant, and is called a <strong>sample</strong>. A CD has 44,100 of them for every second.</p>
         <p><strong>QOA</strong>, the Quite OK Audio Format, starts by guessing. It looks at <em>the last four samples</em>, multiplies each by a <abbr title="A number that says how much something counts">weight</abbr>, and adds them up. That's its guess for the next one. Then it only has to store how far it <em>missed</em>.</p>
         <p>The clever part is that the weights aren't stored for every guess. They <em>learn</em>. After each miss, all four are nudged a little, in the direction that would have made the guess better. Whoever opens the file makes the same nudges, so both sides stay in step.</p>
@@ -232,7 +289,7 @@
 
     <section class="demo" id="rough" data-section="rough">
       <div class="text">
-        <h2>9. Eight choices</h2>
+        <h3>11. Eight choices</h3>
         <p>FLAC would now store each miss exactly, and that's why FLAC loses nothing. QOA doesn't. It has just <em>eight choices</em> for each miss, four up and four down, and takes the closest.</p>
         <p>So this is where QOA loses something. The gap between the real miss and the choice is an <em>error</em>, and it stays in the sound for good.</p>
         <p>Eight choices can't suit both a whisper and a drum. So there's also a <strong>scale</strong>, which spreads the choices out or packs them together. Too small, and big misses are out of reach. Too big, and everything is rough.</p>
@@ -249,7 +306,7 @@
 
     <section class="demo" id="slice" data-section="slice">
       <div class="text">
-        <h2>10. Twenty samples, 64 bits</h2>
+        <h3>12. Twenty samples, 64 bits</h3>
         <p>QOA works in <strong>slices</strong> of 20 samples, which is less than a thousandth of a second. Each slice has one scale, in 4 bits, and 20 choices, in 3 bits each. That's <em>exactly 64 bits</em>, which computers handle in one go.</p>
         <p>How does it find the best scale? It doesn't do anything clever. It <em>tries all sixteen</em>, and keeps the one with the smallest error.</p>
         <p>So the hard work is all in making the file. Opening it means no searching at all: just read, multiply and add.</p>
@@ -258,14 +315,14 @@
           <summary>The technical bit</summary>
           <p>The error is the sum of the squares over the 20 samples. If the weights have grown very large, that counts against a scale too, because it can lead to clicks. The chart shows the error alone.</p>
           <p>Slices come in <strong>frames</strong> of 256. Each frame begins with 8 bytes about the sound, then the last four samples and the four weights. So a player can start at any frame without reading what came before.</p>
-          <p>In stereo, each side is stored by itself, with its slices taking turns. This page uses one channel.</p>
+          <p>In stereo, each side is stored by itself, with its slices taking turns. The demos use one channel, until you <a href="#your-sound">try your own</a>.</p>
         </details>
       </div>
     </section>
 
     <section class="demo" id="hear" data-section="hear">
       <div class="text">
-        <h2>11. Hear what's lost</h2>
+        <h3>13. Hear what's lost</h3>
         <p>Here's the whole trip: a sound made into a real QOA file, and opened again. Nearly every sample has changed, but not by much.</p>
         <p>What's lost is a hiss that <em>follows the sound</em>. The harder a moment is to guess, the louder the hiss, so the shaker in the music brings out the most. But that's when there's most going on to cover it.</p>
         <p>And the file is <em>always the same size</em>: about a fifth of the original, whether it's an orchestra, silence or noise. QOI's files shrink more or less, and the picture is always perfect. QOA's files are always as small, and the sound is more or less perfect.</p>
@@ -280,7 +337,93 @@
       </div>
     </section>
 
-    <p class="next">That's QOI and QOA: two formats you can hold in your head. Still to come are how they measure up against PNG, FLAC and Opus, and a place to try your own files. Until then, try <a href="https://greeky.org/sound-intact/">Sound, Intact</a>, about FLAC, or <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, about dithering.</p>
+    <section class="demo" id="crackle" data-section="crackle">
+      <div class="text">
+        <h3>14. When a sound is damaged</h3>
+        <p>QOA has no checksums either, and its guesses build on each other. One wrong bit upsets the next guess, and the weights, and then every guess after that. It can turn into a loud crackle.</p>
+        <p>But it can't go on for long. The sound is cut into <strong>frames</strong> of 5,120 samples, which is about a tenth of a second for CD sound. Each frame starts with the last four samples and the weights, <em>written out afresh</em>. So the damage stops there.</p>
+        <p>That's also what lets a player jump straight to the middle of a song.</p>
+        <p class="hint">Press <em>Play Sound</em> with <em>Damaged</em> chosen. We've turned the damaged frames down, as they can be very loud.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>A frame has 256 slices for each channel, and starts with 24 bytes: 8 about the sound, and 16 for the samples and weights. We leave those first 8 alone, as most damage there would stop the file from opening.</p>
+          <p>FLAC has checksums, so a player can tell which part is damaged and leave a short silence. <a href="https://greeky.org/sound-intact/#damage">Sound, Intact</a> has that demo.</p>
+          <p>“Worst change” is before we turn it down. The numbers in the file only go from −32,768 to 32,767.</p>
+        </details>
+      </div>
+    </section>
+
+    <div class="part" id="compare">
+      <h2>Part 3: Was it worth it?</h2>
+      <p>How both formats measure up against the ones you use every day, and a place to try your own files.</p>
+    </div>
+
+    <section class="demo" id="png" data-section="png">
+      <div class="text">
+        <h3>15. QOI against PNG</h3>
+        <p>PNG is what most lossless pictures on the web use. It has a smarter way to guess each pixel, and then squeezes the result again, much as a ZIP file would.</p>
+        <p>For our photos, PNG is <em>a bit smaller</em>. That's not a bad result for QOI, with its handful of rules.</p>
+        <p>For pictures with a strong pattern, PNG is <em>far</em> smaller. It can spot something that repeats, and say “like that bit, again”. QOI only ever looks at one pixel at a time. In the smooth blend, PNG needs about a hundredth of the bytes.</p>
+        <p>So why bother with QOI? Because it's <em>quick</em> and <em>simple</em>. Its author measured it as 20 to 50 times faster than PNG at making files, and 3 to 4 times faster at opening them.</p>
+        <p class="hint"><em>QOI, squeezed again</em> is the QOI file put through PNG's last step. Look how much closer it gets.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The PNG files are made here, with the five standard filters, the usual way of choosing between them, and your browser's own DEFLATE. With 256 colours or fewer, we also try a <abbr title="A numbered list of colours, so that each pixel only needs a small number">palette</abbr>. Sizes can vary slightly between browsers. A slow, careful PNG tool could do a little better.</p>
+          <p>The speeds are from <a href="https://qoiformat.org/">qoiformat.org</a>, for the author's own code in C. We haven't timed them here. This page's JavaScript against code built into your browser wouldn't be a fair race.</p>
+          <p>Your browser can't show a QOI file by itself, which is a big reason to use PNG on a web page.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="others" data-section="others">
+      <div class="text">
+        <h3>16. QOA against FLAC and Opus</h3>
+        <p>There are three ways to go here. <strong>FLAC</strong> loses nothing, and its files are the biggest. <strong>Opus</strong> knows what your ears will miss, and its files are the smallest. <strong>QOA</strong> sits in between.</p>
+        <p>Now for a surprise. Subtract each one from the original, and <em>Opus has changed the sound far more</em>. What QOA loses is much quieter. Yet these Opus files are about a third to two thirds of the size, and still sound good.</p>
+        <p>That's because Opus is clever about <em>where</em> it puts its mistakes. It hides them under louder sounds of a similar pitch. QOA doesn't think about ears at all, so its hiss lands wherever it falls.</p>
+        <p>What QOA offers is <em>very little work</em> to play. A game with dozens of sounds going at once will be glad of that.</p>
+        <p class="hint">Play <em>QOA</em> and <em>Opus</em>, then <em>Lost by QOA</em> and <em>Lost by Opus</em>.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The Opus files were made beforehand by FFmpeg with libopus, in one channel, asking for 48 kb/s, and your browser opens them. The FLAC files are made on this page, with the encoder from <a href="https://greeky.org/sound-intact/">Sound, Intact</a>.</p>
+          <p>QOA uses the same number of bits for every sample, so its rate depends only on the sound's own. The voice has 22,050 samples a second, half as many as a CD, so it needs half as much.</p>
+          <p>“Quieter” compares the typical size of what was lost with that of the sound. It's a fair way to compare QOA with itself, but as you can hear, a poor way to compare it with Opus.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="your-picture" data-section="your-picture">
+      <div class="text">
+        <h3>17. Try your own picture</h3>
+        <p>Choose a photo or a drawing, and see what QOI makes of it. You can save it as a <code>.qoi</code> file, or open a <code>.qoi</code> file from somewhere else and save it as a PNG.</p>
+        <p>If your picture is a JPEG, don't be surprised when the QOI file is <em>much bigger</em>. JPEG throws a lot away. QOI keeps every pixel, and that includes the marks JPEG left.</p>
+        <p class="hint">Screenshots usually do well. Try <em>Tricks</em> to see why.</p>
+        <p class="hint">Your picture never leaves your device.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>Most PNG files are read here exactly, by our own code. Other pictures are opened by your browser, which may adjust their colours for your screen first. Some browsers also change a few of the pixels that a page reads, so that they can't be used to track you. The page checks for that, and tells you.</p>
+          <p>Pictures over 13 million pixels are shrunk to fit in a phone's memory. Details such as where a photo was taken aren't copied: neither QOI nor our PNG files hold any.</p>
+          <p>“Plain” is 3 bytes a pixel, or 4 if there are see-through parts.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="your-sound" data-section="your-sound">
+      <div class="text">
+        <h3>18. Try your own sound</h3>
+        <p>Choose a sound, or record one, and hear it before and after QOA. You can save it as a <code>.qoa</code> file, or save what came out as a WAV that any player can open.</p>
+        <p>You can open a <code>.qoa</code> file from somewhere else too.</p>
+        <p class="hint">Cymbals, applause and an S close to the microphone are hard to guess. Listen for them in <em>What's lost</em>.</p>
+        <p class="hint">Your sound never leaves your device.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>FLAC files, and most WAV files, are read number for number. Those with more than 16 bits are rounded, as QOA only holds 16. Anything else is opened by your browser, at 44,100 samples a second.</p>
+          <p>Stereo sounds stay in stereo. With more than two channels, only the first two are used. A QOA file isn't squeezed a second time, unless it's too long and has to be cut.</p>
+        </details>
+      </div>
+    </section>
+
+    <p class="next">That's QOI and QOA: two formats you can hold in your head. If you liked this, try <a href="https://greeky.org/sound-intact/">Sound, Intact</a>, about FLAC, or <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, about dithering.</p>
   </main>
 
   <footer class="site-footer">

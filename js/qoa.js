@@ -69,6 +69,12 @@ export function trySlice(x, from, state, scale) {
   return { ...out, off: Math.sqrt(sum / out.back.length) };
 }
 
+/** Which frame of a one-channel file a byte is in, and how far into it. */
+export function frameAt(byte) {
+  const each = 8 + 16 + 256 * 8;
+  return { frame: Math.floor((byte - 8) / each), within: (byte - 8) % each };
+}
+
 export const fileSize = (n, channels) => 8 + Math.ceil(n / FRAME) * (8 + 16 * channels) + Math.ceil(n / SLICE) * 8 * channels;
 
 /**

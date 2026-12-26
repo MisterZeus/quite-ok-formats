@@ -1,9 +1,10 @@
 // The sounds to try things on: music and beeps made here in code, and public-domain recordings. From Sound, Intact.
 //
 // A sound is { rate, samples, down }: one channel of 16-bit whole numbers. `down` is how much to turn it down to play it.
+// The reader's own may have two, as `sides`, and then `samples` is the left.
 
 import { away } from "./away.js";
-import { decode } from "./flac.js";
+import { decode, encode } from "./flac.js";
 import { random } from "./random.js";
 
 export const RATE = 44100;  // samples a second on a CD, and in the music made here
@@ -124,6 +125,17 @@ export const SOUNDS = {
 };
 
 export const MENU = ["music", "voice", "orchestra"];
+
+/** Bytes in a sound as FLAC. */
+export const flacSize = ({ rate, samples }) => encode({ rate, bits: 16, channels: [samples] }).file.length;
+
+let count = 0;
+/** Keep the reader's own sound until the next one, or until the page closes. Gives the name to ask for it by. */
+export function setOwnSound(sound) {
+  delete made[`own${count}`];
+  made[`own${++count}`] = sound;
+  return `own${count}`;
+}
 
 const making = {};
 /** Make or fetch a sound. Once done, `soundNow` has it at once. */

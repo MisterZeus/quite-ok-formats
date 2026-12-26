@@ -5,7 +5,7 @@ import { number } from "./demo.js";
 import { bytes, colourOf, PictureDemo } from "./picture-demo.js";
 import { change, COST, FULL, HEADER, RUN, SEEN, TINY } from "./qoi.js";
 import { veil } from "./sections.js";
-import { keyFor, TRICKS } from "./tricks.js";
+import { keyFor, SOLID, TRICKS } from "./tricks.js";
 
 const bits = (v, n) => v.toString(2).padStart(n, "0");
 const hex = v => v.toString(16).toUpperCase().padStart(2, "0");
@@ -28,7 +28,7 @@ export function tapped(e, selector, reach = 24) {
 
 export const STEPS_HTML = `<div class="canvas-actions steps"></div>
   <div class="bytes" tabindex="0" role="group" aria-label="The bytes of the file"></div>
-  <p class="legend">${TRICKS.map(t => `<span class="nowrap">${keyFor(t.kind)}${t.name}</span>`).join(" ")}</p>
+  <p class="legend">${SOLID.map(t => `<span class="nowrap">${keyFor(t.kind)}${t.name}</span>`).join(" ")}</p>
   <div class="table-wrap"><table class="meanings"><caption></caption><thead><tr><th scope="col">Bits</th><th scope="col">Meaning</th></tr></thead><tbody></tbody></table></div>`;
 
 /** What the bits of a chunk say: [bits, meaning]. */

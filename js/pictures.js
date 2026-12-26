@@ -18,6 +18,8 @@ export const PICTURES = {
   dither: { label: "Fox in black and white dots", make: async () => dither(await getPicture("fox")) },
   blend: { label: "Smooth blend", make: blend },
   noise: { label: "Noise", make: noise },
+  balloon: { label: "Balloon, with soft edges", make: () => balloon(true) },
+  cutout: { label: "Balloon, with hard edges", make: () => balloon(false) },
 };
 
 const cache = new Map();
@@ -93,6 +95,35 @@ function dither({ w, h, data }) {
 /** Every pixel is slightly different from the last, in both directions. */
 function blend() {
   return paint(480, 360, (x, y) => [40 + 200 * x / 479, 70 + 110 * y / 359, 210 - 130 * x / 479]);
+}
+
+/** A cut-out balloon behind a thin cloud, on nothing at all. Soft edges are partly see-through. */
+function balloon(soft) {
+  const w = 60, h = 45, data = new Uint8ClampedArray(w * h * 4), fine = 4;
+  const at = (x, y) => {  // the colour at a point, or nothing
+    const dx = x - 30, dy = y - 17;
+    if (y > 38 && y < 42 && Math.abs(dx) < 3.2) return [122, 78, 46];
+    if (dx * dx + dy * dy < 196 || (dy > 0 && dy < 19 && Math.abs(dx) < 14 - dy * 0.6)) return Math.floor((dx / Math.sqrt(1.02 - Math.min(1, dy * dy / 260)) + 60) / 5) % 2 ? [222, 74, 62] : [250, 214, 120];
+    if (dy > 0 && y < 39 && Math.abs(Math.abs(dx) - 2.6) < 0.5) return [70, 60, 56];
+    return null;
+  };
+  const inCloud = (x, y) => [[12, 30, 5], [19, 27.5, 7], [27, 30, 5.5]].some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < r * r) && y < 32;
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i += 4) {
+      let there = 0, colour = null, cloud = 0;
+      for (let k = 0; k < fine * fine; k++) {
+        const u = x + (k % fine + 0.5) / fine, v = y + (Math.floor(k / fine) + 0.5) / fine, found = at(u, v);
+        if (found) { there++; colour ??= found; }
+        cloud += inCloud(u, v);
+      }
+      let a = there / fine / fine, c = cloud / fine / fine * 0.7;
+      if (!soft) { a = a >= 0.5 ? 1 : 0; c = c >= 0.35 ? 0.7 : 0; }
+      const all = c + a * (1 - c);  // the cloud is in front
+      if (all) for (let k = 0; k < 3; k++) data[i + k] = (255 * c + (colour?.[k] ?? 0) * a * (1 - c)) / all;
+      data[i + 3] = 255 * all;
+    }
+  }
+  return { w, h, channels: 4, data };
 }
 
 function noise() {

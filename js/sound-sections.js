@@ -2,29 +2,30 @@
 
 import { minus, prepareWave, sideAxis, text, wave, waveAxis } from "./charts.js";
 import { number } from "./demo.js";
+import { save } from "./own-files.js";
 import { share, size } from "./picture-demo.js";
 import { CHOICES, SCALES, SLICE, trySlice } from "./qoa.js";
 import { piece, playable, qoa, SoundDemo } from "./sound-demo.js";
 import { soundNow } from "./sounds.js";
 import { tapped } from "./steps-section.js";
 
-const typical = (x, from = 0, to = x.length) => {
+export const typical = (x, from = 0, to = x.length) => {
   let sum = 0;
   for (let i = from; i < to; i++) sum += x[i] ** 2;
   return Math.sqrt(sum / Math.max(1, to - from));
 };
-const biggest = (x, from = 0, to = x.length) => {
+export const biggest = (x, from = 0, to = x.length) => {
   let most = 1;
   for (let i = Math.max(0, from); i < Math.min(x.length, to); i++) most = Math.max(most, Math.abs(x[i]));
   return most;
 };
 const short = v => (v < 10 ? v.toFixed(1) : number(v));
-const original = sound => piece(`play ${sound}`, () => playable(soundNow(sound).samples, soundNow(sound).down));
+export const original = sound => piece(`play ${sound}`, () => playable(soundNow(sound).samples, soundNow(sound).down));
 
 /** Something faint, turned up to be about as loud as the sound, without going over the top. */
-const louder = (x, { samples, down = 1 }) => playable(x, down * Math.min(typical(samples) / (typical(x) || 1), (0.9 * 32768) / biggest(x)));
+export const louder = (x, { samples, down = 1 }) => playable(x, down * Math.min(typical(samples) / (typical(x) || 1), (0.9 * 32768) / biggest(x)));
 
-const minusEach = (x, y) => x.map((v, i) => v - y[i]);
+export const minusEach = (x, y) => x.map((v, i) => v - y[i]);
 
 /** Section 8: a guess from the last four samples, with weights that learn. */
 export class GuessSection extends SoundDemo {
@@ -218,7 +219,7 @@ export class SliceSection extends OneSlice {
 
 const BLOCKS = 160;  // steps along the loudness chart
 /** Loudness in decibels, where 0 is as loud as 16 bits can go. */
-const decibels = v => Math.max(-100, 20 * Math.log10(Math.max(v, 1e-9) / 32768));
+export const decibels = v => Math.max(-100, 20 * Math.log10(Math.max(v, 1e-9) / 32768));
 
 /** Section 11: there, back, and what was lost. */
 export class HearSection extends SoundDemo {
@@ -228,11 +229,13 @@ export class HearSection extends SoundDemo {
   }
 
   compute({ sound }) {
-    const { samples, down } = soundNow(sound), made = qoa(sound), lost = piece(`lost ${sound}`, () => minusEach(samples, made.back));
-    return { made, lost, loud: piece(`loud lost ${sound}`, () => louder(lost, soundNow(sound))),
+    const now = soundNow(sound), { samples, sides, down } = now, made = qoa(sound), lost = piece(`lost ${sound}`, () => minusEach(samples, made.back));
+    // Stereo, if the reader's own sound is in it, is only for listening to.
+    const play = (left, all) => (sides ? all().map(x => playable(x, down)) : playable(left, down)), other = () => sides.map((x, i) => minusEach(x, made.backs[i]));
+    return { made, lost, loud: piece(`loud lost ${sound}`, () => louder(lost, now)),
       levels: piece(`levels ${sound}`, () => [samples, lost].map(x => Array.from({ length: BLOCKS }, (_, i) => decibels(typical(x, Math.floor((i * x.length) / BLOCKS), Math.floor(((i + 1) * x.length) / BLOCKS)))))),
       changed: piece(`changed ${sound}`, () => lost.reduce((n, v) => n + (v !== 0), 0) / lost.length),
-      versions: { original: original(sound), qoa: piece(`play back ${sound}`, () => playable(made.back, down)), lost: piece(`play lost ${sound}`, () => playable(lost, down)) } };
+      versions: { original: piece(`play ${sound}`, () => play(samples, () => sides)), qoa: piece(`play back ${sound}`, () => play(made.back, () => made.backs)), lost: piece(`play lost ${sound}`, () => play(lost, other)) } };
   }
 
   samples() { return this.state.loud && this.state.method === "lost" ? this.result.loud : super.samples(); }
@@ -262,19 +265,14 @@ export class HearSection extends SoundDemo {
     });
     marker(ctx, c, (centre / samples.length) * w, h);
 
-    const plain = samples.length * 2, quieter = decibels(typical(samples)) - decibels(typical(lost));
+    const plain = samples.length * 2 * (this.sound.sides ? 2 : 1), quieter = decibels(typical(samples)) - decibels(typical(lost));
     this.out("raw", size(plain));
     this.out("qoa", `${size(made.file.length)} (${share(made.file.length / plain)})`);
-    this.out("lost", typical(samples) < 1 ? "All there is to hear" : `${Math.round(quieter)} dB quieter`);
+    this.out("lost", typical(lost) < 1e-9 ? "Nothing" : typical(samples) < 1 ? "All there is to hear" : `${Math.round(quieter)} dB quieter`);
     this.out("changed", share(changed));
   }
 
-  download() {
-    if (!this.result) return;
-    const url = URL.createObjectURL(new Blob([this.result.made.file], { type: "audio/qoa" })), a = document.createElement("a");
-    a.href = url;
-    a.download = `${this.settled.sound}.qoa`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  }
+  fileName() { return this.sound.title ?? this.settled.sound; }
+
+  download() { if (this.result) save(this.result.made.file, `${this.fileName()}.qoa`, "audio/qoa"); }
 }

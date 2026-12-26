@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Source for ../og-image.png (the link-preview image). To regenerate: serve the repo root, open /tools/og-image.html in a 1200x630 window and take a screenshot. -->
+<html lang="en"><head><meta charset="utf-8"><title>Link-preview image</title>
+<style>
+  html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#fbfaf7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  h1{position:absolute;left:60px;top:58px;margin:0;font-size:92px;letter-spacing:-0.035em;line-height:1;color:#855400}
+  p{position:absolute;left:64px;top:290px;width:470px;margin:0;font-size:34px;line-height:1.35;color:#1d1d1f}
+  .url{position:absolute;left:64px;bottom:58px;font-size:25px;color:#855400;font-weight:600}
+  canvas{position:absolute;left:600px;top:190px}
+</style></head>
+<body>
+<h1>Quite OK Formats</h1>
+<p>How QOI stores a picture and QOA stores a sound, with one page of rules each.</p>
+<div class="url">greeky.org/quite-ok-formats</div>
+<canvas width="540" height="405"></canvas>
+<script type="module">
+  import { getPicture } from "../js/pictures.js";
+  import { encode } from "../js/qoi.js";
+  const COLOURS = ["#257de0", "#00b894", "#f2a600", "#ee7fac", "#c2410c"];
+  const picture = await getPicture("little"), { kinds } = encode(picture), ctx = document.querySelector("canvas").getContext("2d"), s = 13.5;
+  for (let i = 0; i < kinds.length; i++) {  // the first half as itself, and the rest as the tricks that store it
+    const x = i % 40, y = Math.floor(i / 40), d = picture.data;
+    ctx.fillStyle = i < 640 ? `rgb(${d[i * 4]}, ${d[i * 4 + 1]}, ${d[i * 4 + 2]})` : COLOURS[kinds[i]];
+    ctx.fillRect(Math.round(x * s), Math.round(y * s), Math.ceil(s), Math.ceil(s));
+  }
+  document.body.dataset.ready = "yes";
+</script>
+</body></html>

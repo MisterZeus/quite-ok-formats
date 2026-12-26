@@ -8,8 +8,8 @@ fit on one page. Sibling to [Sound, Intact](https://github.com/MisterZeus/sound-
 [Helpful Noise](https://github.com/MisterZeus/helpful-noise) and
 [Colour Dots](https://github.com/MisterZeus/colour-dots).
 
-Seven sections about pictures and four about sound are built. Comparisons and the reader's own files come next:
-see [PLAN.md](PLAN.md). It's at <https://greeky.org/quite-ok-formats/>.
+All 18 sections are built: nine on pictures, five on sound, then comparisons and the reader's own files.
+See [PLAN.md](PLAN.md) for the decisions behind them. It's at <https://greeky.org/quite-ok-formats/>.
 
 No build step. ES modules need HTTP, so to run it locally:
 
@@ -29,13 +29,17 @@ python3 -m http.server
 | `js/picture-demo.js` | Shared by all sections: loading, layout, taps |
 | `js/sections.js` | Sections 1 to 4: reading order and the tricks |
 | `js/steps-section.js` | Section 5: a file, one chunk at a time |
-| `js/map-section.js` | Sections 6 and 7: which trick where, and what QOI is bad at |
+| `js/map-section.js` | Sections 7 and 8: which trick where, and what QOI is bad at |
+| `js/more-pictures.js` | Sections 6, 9, 15 and 17: see-through, damaged, against PNG, and the reader's own |
+| `js/png.js` | PNG: just enough to compare with, open and save |
+| `js/own-files.js`, `js/wav.js`, `js/mic-worklet.js` | Reading the reader's pictures and sounds, and saving files |
 | `js/qoa.js` | QOA: the encoder and decoder. No DOM, no dependencies |
-| `js/sound-sections.js` | Sections 8 to 11: how QOA stores a sound |
+| `js/sound-sections.js` | Sections 10 to 13: how QOA stores a sound |
+| `js/more-sounds.js` | Sections 14, 16 and 18: damaged, against FLAC and Opus, and the reader's own |
 | `js/sound-demo.js` | Shared by those: versions, playing, getting ready |
 | `js/sounds.js`, `js/player.js` | The sounds, and playing them |
 | `js/there-and-back.js`, `js/away.js`, `js/away-worker.js` | A sound into a file and out again, on another thread |
-| `js/flac.js` | Opens the recordings. From Sound, Intact |
+| `js/flac.js` | Opens the recordings, and gives FLAC's sizes. From Sound, Intact |
 | `js/random.js` | "Random" numbers that are always the same |
 | `js/charts.js` | Drawing helpers |
 | `js/hero.js` | The landscape in the header |

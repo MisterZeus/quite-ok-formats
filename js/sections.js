@@ -2,6 +2,7 @@
 
 import { bitmap, drawPicture, minus, outline, prepare, text } from "./charts.js";
 import { number } from "./demo.js";
+import { save as saveFile } from "./own-files.js";
 import { bytes, colourOf, PictureDemo, rawSize, rgb, share } from "./picture-demo.js";
 import { decode, FULL, kindOfChange, placeOf, RUN, TINY } from "./qoi.js";
 import { trickColours, TRICKS } from "./tricks.js";
@@ -31,11 +32,7 @@ export class LineSection extends PictureDemo {
       this.state.at = (Math.floor(y * h) * w + Math.floor(x * w)) / (w * h - 1);
     });
     const save = this.button(this.$(".readout .actions"), "Download .qoi", () => {
-      const link = document.createElement("a"), url = URL.createObjectURL(new Blob([this.made.file], { type: "image/qoi" }));
-      link.href = url;
-      link.download = `${PICTURES_FILE[this.made.name] ?? this.made.name}.qoi`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      saveFile(this.made.file, `${PICTURES_FILE[this.made.name] ?? this.made.name}.qoi`, "image/qoi");
     });
     save.className = "download";
   }

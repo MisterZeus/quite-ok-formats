@@ -21,11 +21,9 @@ export function getMade(name) {
 }
 
 export const bytes = v => `${v.toLocaleString("en-GB")} bytes`;
-export const size = v => (v < 10000 ? bytes(v) : `${(v / 1000).toFixed(v < 1e5 ? 1 : 0)} kB`);
+export const size = v => (v < 1e4 ? bytes(v) : v < 999500 ? `${(v / 1000).toFixed(v < 1e5 ? 1 : 0)} kB` : `${(v / 1e6).toFixed(1)} MB`);
 export const rawSize = ({ w, h }) => w * h * 3;
-export const share = v => (v > 0 && v < 0.0005 ? "under 0.1%" : `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`);
-export const swatch = "<i class=\"swatch\"></i>";
-
+export const share = v => (v === 0 ? "0%" : v > 0 && v < 0.0005 ? "under 0.1%" : `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`);
 export class PictureDemo extends Demo {
   build(stage) {
     const { charts = [], before = "", after = "", readout, pictures, controls } = this.config;
@@ -38,6 +36,8 @@ export class PictureDemo extends Demo {
     const choose = pictures && { kind: "select", key: "picture", label: "Picture", options: pictures.map(p => [p, PICTURES[p].label]) };
     this.buildControls([...(choose ? [choose] : []), ...controls]);
     this.buildReset();
+    this.views = [...stage.querySelectorAll("[data-view]")];
+    for (const b of this.views) b.addEventListener("click", () => { this.state.method = b.dataset.view; this.schedule(); });
     this.ready();
   }
 
@@ -68,12 +68,12 @@ export class PictureDemo extends Demo {
   async draw() {
     const name = this.state.picture;
     if (this.made?.name !== name) {
-      const note = this.$(".note"), wait = setTimeout(() => (note.textContent = "Getting the picture…"), 300);
+      const note = this.$(".note"), wait = setTimeout(() => (note.textContent = "Getting the picture…"), 300), words = note.textContent;
       try {
-        const made = await getMade(name);
+        const made = await this.fetchMade(name);
         if (this.state.picture !== name) return;  // the reader has moved on
         this.made = made;
-        note.textContent = "";
+        note.textContent = words;
       } catch (e) {
         console.error(e);
         if (this.state.picture === name) note.textContent = "The picture didn't arrive. Check your connection, then choose it again.";
@@ -82,6 +82,11 @@ export class PictureDemo extends Demo {
     }
     this.show(this.made, colours(this.stage));
   }
+
+  fetchMade(name) { return getMade(name); }
+
+  /** Show which version is chosen. */
+  pressed(method) { for (const b of this.views) b.setAttribute("aria-pressed", b.dataset.view === method); }
 
   /** The number of the pixel that a slider from 0 to 1000 points at. */
   pixelAt(at = this.state.at) { return Math.min(this.count - 1, Math.round(at * (this.count - 1))); }

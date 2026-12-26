@@ -10,10 +10,7 @@ const SECONDS = 4.5, TRAIL = 200;  // pixels that still show their trick
 
 export async function initHero(hero) {
   if (!hero) return;
-  const canvas = document.createElement("canvas");
-  canvas.className = "hero-picture";
-  canvas.setAttribute("aria-hidden", "true");
-  hero.prepend(canvas);
+  const canvas = hero.querySelector(".hero-picture");  // in the page already, so that nothing moves when this arrives
   const button = document.createElement("button");
   button.type = "button";
   button.className = "hero-pause";

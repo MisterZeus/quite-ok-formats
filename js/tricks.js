@@ -1,7 +1,7 @@
-// The five ways QOI can store a pixel: what this page calls them, and their colours (--trick-… in style.css).
-// A sixth, for a change in transparency, is only in the text, as no picture here is see-through.
+// The ways QOI can store a pixel: what this page calls them, and their colours (--trick-… in style.css).
+// The last is only needed by pictures with see-through parts.
 
-import { FULL, RUN, SEEN, SMALL, TINY } from "./qoi.js";
+import { ALPHA, FULL, RUN, SEEN, SMALL, TINY } from "./qoi.js";
 
 export const TRICKS = [
   { name: "Same again", key: "run", kind: RUN, bytes: "1, for up to 62 pixels" },
@@ -9,7 +9,10 @@ export const TRICKS = [
   { name: "Tiny change", key: "tiny", kind: TINY, bytes: "1" },
   { name: "Small change", key: "small", kind: SMALL, bytes: "2" },
   { name: "In full", key: "full", kind: FULL, bytes: "4" },
+  { name: "In full, see-through", key: "alpha", kind: ALPHA, bytes: "5" },
 ];
+/** Without the see-through one. */
+export const SOLID = TRICKS.slice(0, 5);
 
 export const keyFor = kind => `<span class="key trick-${TRICKS[kind].key}"></span>`;
 

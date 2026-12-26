@@ -24,11 +24,12 @@ export function kindOfChange(dr, dg, db) {
 }
 
 /**
- * Make a QOI file. Returns { file, kinds, chunks }: `kinds` has the kind of chunk that covers
- * each pixel, and `chunks` has [kind, first pixel, number of pixels, first byte] for each one, in one flat list.
+ * Make a QOI file. Returns { file, kinds, used, chunks }: `kinds` has the kind of chunk that covers
+ * each pixel, `used` has the bytes that went to each kind, and `chunks` has [kind, first pixel, number of
+ * pixels, first byte] for each one, in one flat list. Big pictures can do without that list.
  */
-export function encode({ w, h, channels = 3, data }) {
-  const n = w * h, out = new Uint8Array(HEADER + n * 5 + END.length), kinds = new Uint8Array(n), chunks = [];
+export function encode({ w, h, channels = 3, data }, listChunks = true) {
+  const n = w * h, out = new Uint8Array(HEADER + n * (channels + 1) + END.length), kinds = new Uint8Array(n), used = [0, 0, 0, 0, 0, 0], chunks = [];
   const view = new DataView(out.buffer);
   out.set(MAGIC);
   view.setUint32(4, w);
@@ -37,9 +38,13 @@ export function encode({ w, h, channels = 3, data }) {
   out[13] = 0;  // sRGB
   const seen = new Uint8Array(64 * 4);
   let p = HEADER, run = 0, r = 0, g = 0, b = 0, a = 255;
+  const chunk = (kind, i, many) => {
+    used[kind] += COST[kind];
+    if (listChunks) chunks.push(kind, i, many, p);
+  };
   const endRun = i => {
     if (!run) return;
-    chunks.push(RUN, i - run, run, p);
+    chunk(RUN, i - run, run);
     out[p++] = 0xc0 | (run - 1);
     run = 0;
   };
@@ -55,14 +60,14 @@ export function encode({ w, h, channels = 3, data }) {
     let kind;
     if (seen[s] === R && seen[s + 1] === G && seen[s + 2] === B && seen[s + 3] === A) {
       kind = SEEN;
-      chunks.push(kind, i, 1, p);
+      chunk(kind, i, 1);
       out[p++] = place;
     } else {
       seen[s] = R; seen[s + 1] = G; seen[s + 2] = B; seen[s + 3] = A;
       const dr = change(r, R), dg = change(g, G), db = change(b, B);
       // The red and blue changes are compared with green's as signed bytes, as in the official code.
       kind = A !== a ? ALPHA : kindOfChange(dr, dg, db);
-      chunks.push(kind, i, 1, p);
+      chunk(kind, i, 1);
       if (kind === TINY) out[p++] = 0x40 | (dr + 2) << 4 | (dg + 2) << 2 | (db + 2);
       else if (kind === SMALL) {
         out[p++] = 0x80 | (dg + 32);
@@ -78,23 +83,28 @@ export function encode({ w, h, channels = 3, data }) {
   }
   endRun(n);
   out.set(END, p);
-  return { file: out.slice(0, p + END.length), kinds, chunks: Uint32Array.from(chunks) };
+  return { file: out.slice(0, p + END.length), kinds, used, chunks: Uint32Array.from(chunks) };
 }
 
-/** Open a QOI file. Throws if it isn't one, or if it stops early. */
-export function decode(file) {
+/**
+ * Open a QOI file. Throws if it isn't one, or if it stops early. With `careless`, a file that
+ * stops early is filled up with its last colour.
+ */
+export function decode(file, careless = false) {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   if (file.length < HEADER + END.length || MAGIC.some((v, i) => file[i] !== v)) throw new Error("Not a QOI file");
   const w = view.getUint32(4), h = view.getUint32(8), channels = file[12], n = w * h;
   if (!n || n > MOST_PIXELS || (channels !== 3 && channels !== 4) || file[13] > 1) throw new Error("Not a proper QOI file");
   const end = file.length - END.length;
-  if (n > (end - HEADER) * 62) throw new Error("The file stops early");  // before making room for it
+  if (!careless && n > (end - HEADER) * 62) throw new Error("The file stops early");  // before making room for it
   const data = new Uint8ClampedArray(n * 4), seen = new Uint8Array(64 * 4);
   let p = HEADER, run = 0, r = 0, g = 0, b = 0, a = 255;
   for (let at = 0; at < data.length; at += 4) {
     if (run) run--;
-    else {
-      if (p >= end) throw new Error("The file stops early");
+    else if (p >= end) {
+      if (!careless) throw new Error("The file stops early");
+      run = Infinity;
+    } else {
       const v = file[p++], tag = v >> 6;
       if (v === 0xfe || v === 0xff) {
         r = file[p++]; g = file[p++]; b = file[p++];

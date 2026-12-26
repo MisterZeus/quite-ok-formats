@@ -11,9 +11,11 @@ blocked, so running this never adds to the visitor count.
 import functools
 import hashlib
 import http.server
+import math
 import shutil
 import subprocess
 import sys
+import struct
 import tempfile
 import threading
 import traceback
@@ -22,9 +24,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-PICTURES = ("line", "runs", "seen", "change", "steps", "map", "limits")
-SOUNDS = ("guess", "rough", "slice", "hear")
-SECTIONS = PICTURES + SOUNDS
+PICTURES = ("line", "runs", "seen", "change", "steps", "map", "limits", "broken", "png", "your-picture")
+SOUNDS = ("guess", "rough", "slice", "hear", "crackle", "others", "your-sound")
+SECTIONS = PICTURES + ("clear",) + SOUNDS
 CHECKS = []
 
 
@@ -84,7 +86,7 @@ def drawn(page, selector):
 def qoi(page, script):
     """Run a script with the page's own QOI, `Q`, its pictures, `P`, and some awkward ones, `odd`."""
     return page.evaluate("""async script => {
-      const Q = await import('./js/qoi.js'), P = await import('./js/pictures.js'), M = await import('./js/map-section.js'), next = P.random(3), odd = [];
+      const Q = await import('./js/qoi.js'), P = await import('./js/pictures.js'), M = await import('./js/map-section.js'), N = await import('./js/png.js'), next = P.random(3), odd = [];
       for (let t = 0; t < 100; t++) {
         const w = 1 + Math.floor(next() * 70), h = 1 + Math.floor(next() * 40), channels = t % 2 ? 4 : 3, data = new Uint8ClampedArray(w * h * 4), most = [1, 3, 12, 40, 255][t % 5];
         let px = [0, 0, 0, 255];
@@ -95,7 +97,7 @@ def qoi(page, script):
         }
         odd.push({ w, h, channels, data });
       }
-      return new (async () => {}).constructor('Q', 'P', 'M', 'odd', script)(Q, P, M, odd);
+      return new (async () => {}).constructor('Q', 'P', 'M', 'odd', 'N', script)(Q, P, M, odd, N);
     }""", script)
 
 
@@ -152,7 +154,7 @@ def chunks_cover_the_file(b):
 @check
 def text_matches_the_numbers(b):
     got = qoi(b.open(bypass_csp=True), """const out = {};
-      for (const k in P.PICTURES) { const p = await P.getPicture(k), m = { ...Q.encode(p), picture: p }; out[k] = { size: m.file.length / p.w / p.h / 3, each: m.file.length / p.w / p.h, ...M.shares(m) }; }
+      for (const k in P.PICTURES) { if (["balloon", "cutout"].includes(k)) continue; const p = await P.getPicture(k), m = { ...Q.encode(p), picture: p }; out[k] = { size: m.file.length / p.w / p.h / 3, each: m.file.length / p.w / p.h, ...M.shares(m) }; }
       return out;""")
     size = {k: v["size"] for k, v in got.items()}
     assert 0.015 < size["landscape"] < 0.025 and 0.605 <= size["fox"] < 0.615, size
@@ -261,6 +263,7 @@ def sounds_can_be_changed_and_played(b):
             page.select_option(f"#{s} select", sound)
             page.wait_for_timeout(200)
             page.wait_for_function("s => !document.querySelector(`#${s} .stage.busy`)", arg=s, timeout=20000)
+        page.wait_for_function("s => !document.querySelector(`#${s} .note`).textContent.startsWith('Getting')", arg=s, timeout=20000)
         for v in page.query_selector_all(f"#{s} [data-version]"):
             v.click()
         page.click(f"#{s} button:text-is('Play Sound')")
@@ -269,7 +272,8 @@ def sounds_can_be_changed_and_played(b):
         page.wait_for_timeout(500)
         assert page.eval_on_selector(f"#{s} input[id^=ctl-at-]", "e => +e.value") > moment, f"{s} isn't moving"
         page.click(f"#{s} button:text-is('Stop')")
-        assert not page.text_content(f"#{s} .note"), page.text_content(f"#{s} .note")
+        note = page.text_content(f"#{s} .note")
+        assert "couldn't" not in note and "blocking" not in note, note
 
 
 @check
@@ -297,6 +301,161 @@ def scales_and_bits(b):
     assert n("guess") + (1 if says[0] == "Up" else -1) * int(says[1]) == n("back"), says
 
 
+@check
+def png_is_real(b):
+    """Our PNG files must open in FFmpeg with the same pixels, and in our own decoder. The text's comparisons must hold."""
+    got = qoi(b.open(bypass_csp=True), """const out = {}, all = Object.fromEntries(await Promise.all(Object.keys(P.PICTURES).map(async k => [k, await P.getPicture(k)])));
+      odd.slice(0, 20).forEach((p, i) => { all['odd' + i] = p; });
+      for (const [k, p] of Object.entries(all)) { const png = await N.encode(p), back = await N.decode(png);
+        if (back.data.some((v, i) => v !== p.data[i])) throw new Error(k);
+        out[k] = { png: png.length, qoi: Q.encode(p).file.length, zipped: (await N.deflate(Q.encode(p).file)).length, file: k.startsWith('odd') || p.w < 100 ? [Array.from(png), Array.from(p.data)] : null }; }
+      return out;""")
+    if shutil.which("ffmpeg"):
+        for k, v in got.items():
+            if v["file"]:
+                done = subprocess.run(["ffmpeg", "-v", "error", "-f", "png_pipe", "-i", "-", "-f", "rawvideo", "-pix_fmt", "rgba", "-"], input=bytes(v["file"][0]), capture_output=True)
+                assert done.stdout == bytes(v["file"][1]), (k, done.stderr)
+    for k in ("fox", "sea", "mountains"):
+        assert 0.75 < got[k]["png"] / got[k]["qoi"] < 1 and got[k]["zipped"] < got[k]["qoi"] * 0.9, (k, got[k]["png"], got[k]["qoi"])
+    assert 0.005 < got["blend"]["png"] / got["blend"]["qoi"] < 0.02 and got["dither"]["png"] < got["dither"]["qoi"] / 5
+
+
+@check
+def see_through_as_the_text_says(b):
+    got = qoi(b.open(bypass_csp=True), """const out = {};
+      for (const k of ['balloon', 'cutout']) { const p = await P.getPicture(k), { file, kinds, used } = Q.encode(p); let edges = 0, dear = 0, empty = 0;
+        for (let i = 0; i < kinds.length; i++) { const a = p.data[i * 4 + 3]; if (a && a !== 255 && a !== 179 && a !== 178) { edges++; dear += kinds[i] === 5; } if (!a) empty++; }
+        out[k] = { size: file.length, first: kinds[0], edges, dear, empty: empty / kinds.length, alpha: used[5] / file.length }; }
+      return out;""")
+    soft, hard = got["balloon"], got["cutout"]
+    assert soft["first"] == 1 and 0.5 < soft["dear"] / soft["edges"] < 0.8 and hard["size"] < 0.7 * soft["size"] and soft["empty"] > 0.5, got
+
+
+@check
+def damaged_pictures(b):
+    """One wrong bit: often healed soon, but sometimes everything after it slides."""
+    got = qoi(b.open(bypass_csp=True), """const { flipBits } = await import('./js/more-pictures.js'), out = [];
+      for (const k of ['fox', 'sea', 'mountains', 'landscape']) { const p = await P.getPicture(k), { file } = Q.encode(p);
+        for (let t = 0; t < 24; t++) { const bad = flipBits(file, t / 24, 1, t), d = Q.decode(bad, true).data; let first = -1, n = 0, bits = 0;
+          bad.forEach((v, i) => { bits += v !== file[i]; });
+          if (bits !== 1 || bad.subarray(0, 14).some((v, i) => v !== file[i])) return 'the header was hit';
+          for (let i = 0; i < d.length; i += 4) if (d[i] !== p.data[i] || d[i + 1] !== p.data[i + 1] || d[i + 2] !== p.data[i + 2]) { n++; if (first < 0) first = i / 4; }
+          out.push(first < 0 ? 0 : n / (d.length / 4 - first)); } }
+      return out;""")
+    assert isinstance(got, list), got
+    assert sum(v < 0.05 for v in got) > len(got) / 3 and sum(v > 0.3 for v in got) > len(got) / 10, sorted(got)
+
+
+@check
+def damaged_sounds_stop_at_the_frame(b):
+    got = qoa(b.open(bypass_csp=True), """const { flipBits } = await import('./js/more-sounds.js'); let worst = 0;
+      for (const k of ['music', 'voice', 'orchestra']) for (let t = 0; t < 12; t++) { const { back, file } = all[k], { file: bad, frames } = flipBits(file, 3, t), y = Q.decode(bad).channels[0];
+        for (let i = 0; i < y.length; i++) if (y[i] !== back[i]) { worst = Math.max(worst, Math.abs(y[i] - back[i])); if (!frames.includes(Math.floor(i / 5120))) return `${k} ${t}: sample ${i} is outside`; } }
+      return worst;""")
+    assert not isinstance(got, str) and got > 20000, got
+
+
+@check
+def opus_as_the_text_says(b):
+    page = b.open()
+    visit(page, "others")
+    for sound in ("music", "voice", "orchestra"):
+        page.select_option("#others select", sound)
+        page.wait_for_timeout(300)
+        page.wait_for_function("() => !document.querySelector('#others .stage.busy')", timeout=20000)
+        page.wait_for_timeout(200)
+        ours, opus = (int(out(page, "others", k).split()[0]) for k in ("qoa", "opus"))
+        assert ours > opus + 8 and opus > 10, (sound, ours, opus)
+        rates = [int(v) for v in out(page, "others", "second").replace(" kb/s", "").split(" and ")]
+        assert 0.28 < rates[1] / rates[0] < 0.72, rates
+
+
+def wav(rate, channels, n):
+    data = b"".join(struct.pack("<h", int(9000 * math.sin(i / (9 + 4 * c)))) for i in range(n) for c in range(channels))
+    return b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, channels, rate, rate * channels * 2, channels * 2, 16) + b"data" + struct.pack("<I", len(data)) + data
+
+
+def give(page, section, name, data, mime="application/octet-stream"):
+    page.set_input_files(f"#{section} input[type=file]", {"name": name, "mimeType": mime, "buffer": data})
+    page.wait_for_timeout(1200)
+    page.wait_for_function("s => !document.querySelector(`#${s} .stage.busy`)", arg=section, timeout=20000)
+
+
+def saved(page, section, text):
+    with page.expect_download() as d:
+        page.click(f"#{section} button:text-is('{text}')")
+    return d.value.suggested_filename, Path(d.value.path()).read_bytes()
+
+
+@check
+def own_pictures(b):
+    page = b.open()
+    visit(page, "your-picture")
+    page.wait_for_function("() => document.querySelector('#your-picture [data-out=png]').textContent.length > 3", timeout=20000)
+    name, qoi_file = saved(page, "your-picture", "Download .qoi")
+    name, png = saved(page, "your-picture", "Download .png")
+    assert name == "sea.png" and png[:4] == b"\x89PNG"
+    give(page, "your-picture", "My sea & <b>.png", png, "image/png")
+    assert "read exactly" in page.text_content("#your-picture .note") and out(page, "your-picture", "changed") == "0"
+    name, again = saved(page, "your-picture", "Download .qoi")
+    assert again == qoi_file and name == "My sea  b.qoi", name
+    give(page, "your-picture", "back.qoi", qoi_file)
+    assert "already a QOI" in page.text_content("#your-picture .note")
+    if shutil.which("ffmpeg"):
+        jpg = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=300x900", "-frames:v", "1", "-f", "mjpeg", "-"], capture_output=True).stdout
+        give(page, "your-picture", "tall.jpg", jpg, "image/jpeg")
+        assert "Your browser opened" in page.text_content("#your-picture .note") and out(page, "your-picture", "shape") == "300 × 900"
+    give(page, "your-picture", "broken.png", png[:900], "image/png")
+    assert "couldn't be opened" in page.text_content("#your-picture .note")
+    huge = b"qoif" + struct.pack(">IIBB", 60000, 60000, 3, 0) + bytes(400)
+    give(page, "your-picture", "huge.qoi", huge)
+    assert "too big" in page.text_content("#your-picture .note")
+    page.click("#your-picture button:text-is('Reset')")
+    page.wait_for_timeout(300)
+    assert page.eval_on_selector("#your-picture select", "e => e.value") == "sea"
+    b.errors.clear()  # broken files are meant to be mentioned there
+
+
+@check
+def altered_pixels_are_noticed(b):
+    """Some browsers change what a page reads from a canvas. The reader must be told."""
+    page = b.open()
+    page.evaluate("""() => { const real = CanvasRenderingContext2D.prototype.getImageData;
+      CanvasRenderingContext2D.prototype.getImageData = function (...a) { const d = real.apply(this, a); for (let i = 0; i < d.data.length; i += 404) d.data[i] ^= 1; return d; }; }""")
+    visit(page, "your-picture")
+    rows = b"".join(bytes((x * 3 % 256, y * 4 % 256, 90)) for y in range(60) for x in range(80))
+    bmp = b"BM" + struct.pack("<IHHI", 54 + len(rows), 0, 0, 54) + struct.pack("<IiiHHIIiiII", 40, 80, 60, 1, 24, 0, len(rows), 0, 0, 0, 0) + rows
+    give(page, "your-picture", "a.bmp", bmp, "image/bmp")
+    assert "slightly changes the pixels" in page.text_content("#your-picture .note"), page.text_content("#your-picture .note")
+
+
+@check
+def own_sounds(b):
+    page = b.open()
+    visit(page, "your-sound")
+    give(page, "your-sound", "two sides.wav", wav(32000, 2, 64000), "audio/wav")
+    note = page.text_content("#your-sound .note")
+    assert "number for number" in note and "stereo" in note, note
+    name, file = saved(page, "your-sound", "Download .qoa")
+    assert name == "two sides.qoa" and file[:4] == b"qoaf" and file[8] == 2, name
+    name, back = saved(page, "your-sound", "Download .wav")
+    assert name == "two sides from QOA.wav" and len(back) == 44 + 64000 * 4
+    give(page, "your-sound", "again.qoa", file)
+    assert "already a QOA" in page.text_content("#your-sound .note") and out(page, "your-sound", "lost") == "Nothing"
+    assert saved(page, "your-sound", "Download .qoa")[1] == file and saved(page, "your-sound", "Download .wav")[1] == back
+    page.click("#your-sound button:text-is('Play Sound')")
+    page.wait_for_timeout(400)
+    page.click("#your-sound button:text-is('Stop')")
+    give(page, "your-sound", "long.wav", wav(8000, 1, 8000 * 33))
+    assert "first 30 seconds" in page.text_content("#your-sound .note")
+    page.click("#your-sound button:text-is('Record 5 seconds')")
+    page.wait_for_timeout(8000)
+    assert "your recording" in page.text_content("#your-sound .note"), page.text_content("#your-sound .note")
+    give(page, "your-sound", "bad.qoa", b"qoaf" + bytes(50))
+    assert "couldn't be used" in page.text_content("#your-sound .note")
+    b.errors.clear()
+
+
 # --- the page ---------------------------------------------------------------------
 
 @check
@@ -317,7 +476,7 @@ def pictures_can_be_changed(b):
         for p in page.eval_on_selector_all(f"#{s} select option", "o => o.map(e => e.value)"):
             before = drawn(page, f"#{s} canvas[data-chart=picture]") if s != "change" else None
             choose(page, s, p)
-            assert before is None or p == page.eval_on_selector(f"#{s} select", "e => e.options[0].value") or drawn(page, f"#{s} canvas[data-chart=picture]") != before or s in ("map", "limits"), (s, p)
+            assert before is None or p == page.eval_on_selector(f"#{s} select", "e => e.options[0].value") or drawn(page, f"#{s} canvas[data-chart=picture]") != before or s in ("map", "limits", "broken", "png", "your-picture"), (s, p)
         page.click(f"#{s} .actions button:text-is('Reset')")
 
 
@@ -437,7 +596,8 @@ def nothing_jumps(b):
     """Moving a slider, or stepping, must not change a section's height."""
     page, moved = b.open(), []
     for s, key, values in (("line", "at", (0, 600, 1199)), ("runs", "row", (0, 100, 200, 300, 359)), ("seen", "at", (0, 300, 700, 761, 1199)), ("steps", "at", range(0, 1001, 40)), ("change", "green", (-40, 0, 14, 40)),
-                              ("guess", "at", (0, 0.3, 0.7, 1)), ("rough", "scale", range(16)), ("slice", "part", range(21)), ("slice", "at", (0, 0.4, 1)), ("hear", "at", (0, 0.5, 1))):
+                              ("guess", "at", (0, 0.3, 0.7, 1)), ("rough", "scale", range(16)), ("slice", "part", range(21)), ("slice", "at", (0, 0.4, 1)), ("hear", "at", (0, 0.5, 1)),
+                              ("clear", "at", (0, 0.29, 0.5, 1)), ("broken", "at", (0, 0.35, 0.8, 1)), ("crackle", "at", (0, 0.5, 1)), ("others", "at", (0, 0.5, 1))):
         visit(page, s)
         tall = set()
         for v in values:
@@ -454,8 +614,30 @@ def links_and_modules(b):
     broken = page.evaluate("[...document.querySelectorAll('a[href^=\"#\"]')].filter(a => !document.querySelector(a.getAttribute('href'))).map(a => a.href)")
     assert not broken, broken
     html = (ROOT / "index.html").read_text()
-    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name != "away-worker.js"]
+    missing = [f.name for f in (ROOT / "js").glob("*.js") if f.name not in html and f.name not in ("away-worker.js", "mic-worklet.js")]
     assert not missing, f"no modulepreload for {missing}"
+
+
+@check
+def nothing_moves_while_loading(b):
+    page = b.open()
+    page.evaluate("self.moved = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { moved += e.value; })).observe({ type: 'layout-shift', buffered: true })")
+    page.wait_for_timeout(1500)
+    assert page.evaluate("moved") < 0.02, page.evaluate("moved")
+
+
+@check
+def headings_and_names(b):
+    """No heading level is skipped, everything that can be pressed has a name, and no id is used twice."""
+    page = b.open(width=1200)
+    for s in SECTIONS:
+        visit(page, s)
+    got = page.evaluate("""() => ({ levels: [...document.querySelectorAll('h1, h2, h3')].map(h => +h.tagName[1]), ids: [...document.querySelectorAll('[id]')].map(e => e.id),
+      nameless: [...document.querySelectorAll('button, input:not([hidden]), select, a[href], canvas[role=img]')].filter(e => !(e.ariaLabel || e.labels?.[0]?.textContent || e.textContent || '').trim()).map(e => e.outerHTML.slice(0, 90)) })""")
+    assert not got["nameless"] and len(got["ids"]) == len(set(got["ids"])), got
+    assert all(b - a <= 1 for a, b in zip(got["levels"], got["levels"][1:])), got["levels"]
+    numbers = page.eval_on_selector_all(".demo h3", "l => l.map(h => parseInt(h.textContent))")
+    assert numbers == list(range(1, len(SECTIONS) + 1)), numbers
 
 
 @check
@@ -473,7 +655,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, failed = f"http://127.0.0.1:{server.server_port}/", 0
     with sync_playwright() as p:
-        chrome = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
+        chrome = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
         for f in CHECKS:
             if words and not any(w in f.__name__ for w in words):
                 continue
@@ -484,7 +666,7 @@ def main():
                 print(f"ok    {f.__name__}")
             except Exception as e:
                 failed += 1
-                print(f"FAIL  {f.__name__}: {e if isinstance(e, AssertionError) else traceback.format_exc()}")
+                print(f"FAIL  {f.__name__}: {e if isinstance(e, AssertionError) and str(e) else traceback.format_exc()}")
             for c in b.contexts:
                 c.close()
         chrome.close()

@@ -3,27 +3,26 @@
 import { bitmap, drawPicture, prepare, text } from "./charts.js";
 import { getMade, PictureDemo, rawSize, share, size } from "./picture-demo.js";
 import { PICTURES } from "./pictures.js";
-import { COST } from "./qoi.js";
-import { keyFor, trickColours, TRICKS } from "./tricks.js";
+import { keyFor, SOLID, trickColours } from "./tricks.js";
 
 export const KINDS = ["landscape", "dither", "blend", "mountains", "sea", "fox", "noise"];
 
-export const MAP_HTML = `<div class="versions" role="group" aria-label="Show"><button type="button" data-view="tricks">Tricks</button><button type="button" data-view="picture">Picture</button></div>
-  <div class="table-wrap"><table class="results"><thead><tr><th scope="col">Trick</th><th scope="col">Pixels</th><th scope="col">Bytes</th></tr></thead>
-  <tbody>${TRICKS.map(t => `<tr><th scope="row">${keyFor(t.kind)}${t.name}</th><td></td><td></td></tr>`).join("")}</tbody></table></div>`;
+/** A table with a row for each trick. */
+export const trickTable = tricks => `<div class="table-wrap"><table class="results"><thead><tr><th scope="col">Trick</th><th scope="col">Pixels</th><th scope="col">Bytes</th></tr></thead>
+  <tbody>${tricks.map(t => `<tr><th scope="row">${keyFor(t.kind)}${t.name}</th><td></td><td></td></tr>`).join("")}</tbody></table></div>`;
+export const MAP_HTML = `<div class="versions" role="group" aria-label="Show"><button type="button" data-view="tricks">Tricks</button><button type="button" data-view="picture">Picture</button></div>${trickTable(SOLID)}`;
 
 /** The share of the pixels, and of the file's bytes, that go to each kind. */
-export function shares({ kinds, chunks, file }) {
-  const pixels = [0, 0, 0, 0, 0, 0], used = [0, 0, 0, 0, 0, 0];
+export function shares({ kinds, used, file }) {
+  const pixels = [0, 0, 0, 0, 0, 0];
   for (const k of kinds) pixels[k]++;
-  for (let i = 0; i < chunks.length; i += 4) used[chunks[i]] += COST[chunks[i]];
   return { pixels: pixels.map(v => v / kinds.length), used: used.map(v => v / file.length) };
 }
 
 const parse = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
 /** The picture, tinted with the colour of the trick that stored each pixel. */
-function tint({ picture: { w, h, data }, kinds }, colours) {
+export function tint({ picture: { w, h, data }, kinds }, colours) {
   const out = new Uint8ClampedArray(data.length), tints = colours.map(parse);
   for (let i = 0, at = 0; i < kinds.length; i++, at += 4) {
     const light = 0.45 + 0.75 * (0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2]) / 255, t = tints[kinds[i]];
@@ -35,16 +34,14 @@ function tint({ picture: { w, h, data }, kinds }, colours) {
 export class MapSection extends PictureDemo {
   ready() {
     this.$(".versions").after(this.$(".controls"));  // everything to press sits together, above the table
-    this.views = [...this.stage.querySelectorAll("[data-view]")];
-    for (const b of this.views) b.addEventListener("click", () => { this.state.view = b.dataset.view; this.schedule(); });
   }
 
   show(made) {
     const { picture, image, file } = made, colours = trickColours(this.stage), key = made.name + colours.join();
     if (this.tinted?.key !== key) this.tinted = { key, image: tint(made, colours) };
     const [ctx, w, h] = prepare(this.chart("picture"));
-    drawPicture(ctx, this.state.view === "tricks" ? this.tinted.image : image, w, h);
-    for (const b of this.views) b.setAttribute("aria-pressed", b.dataset.view === this.state.view);
+    drawPicture(ctx, this.state.method === "tricks" ? this.tinted.image : image, w, h);
+    this.pressed(this.state.method);
     const { pixels, used } = shares(made);
     this.stage.querySelectorAll(".results tbody tr").forEach((row, k) => {
       row.children[1].textContent = share(pixels[k]);

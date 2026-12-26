@@ -20,7 +20,7 @@ function start() {
 let last = Promise.resolve();
 
 /**
- * Have the worker do a job: { encode: sound } or { make: name of a sound }.
+ * Have the worker do a job: { encode: sound } { flac: sound }, or { make: name of a sound }.
  * If the browser won't allow a worker, or it fails, `here` does the job instead.
  * Jobs go one at a time. One that's no longer wanted by its turn is dropped, and gives undefined.
  */

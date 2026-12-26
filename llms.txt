@@ -1,0 +1,18 @@
+# Quite OK Formats
+
+> An interactive, scrollable page that shows how the Quite OK Image Format (QOI) stores a picture without losing a pixel, and how the Quite OK Audio Format (QOA) stores sound, in plain English. Free, makes real .qoi and .qoa files in the browser, no sign-up.
+
+Each section has a live demo. Part 1, on QOI, covers reading order, runs, the index of 64 colours, small differences and the luma chunk, a whole file chunk by chunk with every bit explained, transparency (alpha), a map of which chunk stores each pixel, what it compresses badly, and damaged files. Part 2, on QOA, covers prediction from four samples (a sign-sign LMS filter), rounding each residual to one of eight values, the sixteen scale factors and 64-bit slices, hearing what's lost, and how frames stop damage from spreading. Part 3 measures QOI against PNG, and QOA against FLAC and Opus, and lets readers convert their own pictures and sounds, or open .qoi and .qoa files. Their files never leave their device. Optional fold-outs give the real terms.
+
+The formats are by Dominic Szablewski, who had no part in the page.
+
+## Links
+
+- [Quite OK Formats](https://greeky.org/quite-ok-formats/): The page itself.
+- [Source code](https://github.com/MisterZeus/quite-ok-formats): GitHub repository.
+- [QOI specification](https://qoiformat.org/qoi-specification.pdf) and [QOA specification](https://qoaformat.org/qoa-specification.pdf): One page each.
+- [Sound, Intact](https://greeky.org/sound-intact/): The same kind of page about FLAC.
+
+## Optional
+
+- [Greeky's other tools](https://greeky.org/llms.txt)

@@ -51,6 +51,9 @@ export const piece = (key, make) => remember(key, () => { throw new NotYet(key, 
   return make();
 }); });
 
+/** Forget everything worked out from the reader's last sound, as it can be big. */
+export const forgetOwn = () => { for (const key of recent.keys()) if (/ own\d/.test(key)) recent.delete(key); };
+
 /** 16-bit whole numbers as the fractions, from -1 to 1, that browsers play. */
 export const playable = (samples, by = 1) => Float32Array.from(samples, v => (Math.max(-32768, Math.min(32767, v)) * by) / 32768);
 
@@ -120,7 +123,7 @@ export class SoundDemo extends Demo {
       this.stage.classList.remove("busy");
       this.result = result;
       this.settled = wanted;
-      this.say("");
+      this.say(this.about(wanted.sound));
     } catch (e) {
       console.error(e);
       if (turn !== this.turn) return;
@@ -147,6 +150,9 @@ export class SoundDemo extends Demo {
       }
     }
   }
+
+  /** Words to go under the chart once a sound is ready. */
+  about() { return ""; }
 
   say(words) { this.note.textContent = words; }
 
