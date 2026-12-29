@@ -11,6 +11,7 @@ The formats are by Dominic Szablewski, who had no part in the page.
 - [Quite OK Formats](https://greeky.org/quite-ok-formats/): The page itself.
 - [Source code](https://github.com/MisterZeus/quite-ok-formats): GitHub repository.
 - [QOI specification](https://qoiformat.org/qoi-specification.pdf) and [QOA specification](https://qoaformat.org/qoa-specification.pdf): One page each.
+- [Pictures, Squeezed](https://greeky.org/pictures-squeezed/): The same kind of page about JPEG.
 - [Sound, Intact](https://greeky.org/sound-intact/): The same kind of page about FLAC.
 
 ## Optional
